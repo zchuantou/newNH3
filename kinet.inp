@@ -1,0 +1,356 @@
+# Zhencao Zheng, Changqing Wang, Ziying Xin, Yong Hua, Qiren Zhu, Wenming Yang, Feiyang Zhao Wenbin Yu, Kinetic modelling of non-equilibrium plasma enhanced catalytic ammonia decomposition
+# ZDPLASKIN plasma NH3 decomposition mechanism
+ELEMENTS
+N H E Fe
+END
+
+SPECIES
+# ground state
+NH3 N2 H2
+
+# vibrationally excited speices
+NH3(v2) NH3(v4) NH3(v13)
+H2(v1)  H2(v2)  H2(v3)
+N2(v1)  N2(v2)  N2(v3)  N2(v4)  
+N2(v5)  N2(v6)  N2(v7)  N2(v8)
+
+# electronic excited species
+NH3(e1) NH3(e2) NH3(A)
+H2(A)
+N2(A3)  N2(B3)  N2(a'1) N2(C3)
+N(2D)   N(2P)
+
+# radicals
+N  H  NH  NH2
+
+# negative ions
+E   H^-
+
+# positive ions
+N^+   N2^+   N3^+   N4^+   H^+  
+H2^+  H3^+   NH^+   N2H^+  NH2^+  
+NH3^+ NH4^+
+# Exclusive to combustion mechanism
+NH3Fe NH2Fe NHFe NFe HFe Fe
+
+END
+
+BOLSIG
+NH3 NH2 NH N2 H2 H N NH3(v2)
+END
+
+REACTIONS
+
+
+
+#--------------------------------------------------------------------------------
+# THE Electron collision reactions of NH3
+#--------------------------------------------------------------------------------
+
+#Yukikazu Itikawa , "Cross Sections for Electron Collisions with Ammonia", Journal of Physical and Chemical #ReFerence Data 46, 043103 (2017) https://doi.org/10.1063/1.5001918
+E + NH3 => E + NH3(A)                       ! BOLSIG NH3 -> NH3(A)
+E + NH3 => E + E + NH3^+                      ! BOLSIG NH3 -> NH3^+
+E + NH3 => E + E + NH2^+ + H                     ! BOLSIG NH3 -> NH2^+ + H
+E + NH3 => E + E + NH^+ + H2                     ! BOLSIG NH3 -> NH^+ + H2 
+E + NH3 => E + E + N^+ + H2 + H                     ! BOLSIG NH3 -> N^+ + H2 + H
+E + NH3 => E + E + NH2 + H^+                     ! BOLSIG NH3 -> NH2 + H^+
+E + NH3 => E + E + NH + H2^+                     ! BOLSIG NH3 -> NH + H2^+
+E + NH3 => NH2 + H^-                     ! BOLSIG NH3 -> NH3^-(total)
+
+#M. Hayashi database from www.lxcat.net
+E + NH3 => E + NH3(v2)                       ! BOLSIG NH3 -> NH3(V2)(0.118eV)
+E + NH3 => E + NH3(v4)                       ! BOLSIG NH3 -> NH3(V4)(0.202eV)
+E + NH3 => E + NH3(v13)                       ! BOLSIG NH3 -> NH3(V13)(0.42eV)
+E + NH3 => E + NH3(e1)                       ! BOLSIG NH3 -> NH3(e1)(5.72eV)
+E + NH3 => E + NH3(e2)                     ! BOLSIG NH3 -> NH3(e2)(8.65eV)
+E + NH3(v2) => E + E + NH3^+               ! BOLSIG NH3(v2) -> NH3^+
+E + NH3(v2) => E + NH2 + H                     ! BOLSIG NH3(v2) -> NH2
+E + NH3(v2) => E + NH + H + H                  ! BOLSIG NH3(v2) -> NH
+
+#--------------------------------------------------------------------------------
+# THE Electron collision reactions of NH2 
+#--------------------------------------------------------------------------------
+
+#Sun,Jintao,et al."Kinetic investigation of plasma catalytic synthesis of ammonia: insights into the role of excited states and plasma-enhanced surface chemistry".Plasma Sources Science and Technology,vol.31,2022,pp.094009.
+E + NH2 => E + E + NH2^+                   ! BOLSIG NH2 -> NH2^+ 
+E + NH2 => E + E + H + NH^+                ! BOLSIG NH2 -> NH^+ 
+E + NH2 => E + NH + H                      ! 4.64d-10*Te**0.50*exp(-8.82d4/Te)
+E + NH2 => E + N + H2                      ! 4.64d-10*Te**0.50*exp(-8.82d4/Te)
+
+#--------------------------------------------------------------------------------
+# THE Electron collision reactions of NH 
+#--------------------------------------------------------------------------------
+#Sun,Jintao,et al."Kinetic investigation of plasma catalytic synthesis of ammonia: insights into the role of excited states and plasma-enhanced surface chemistry".Plasma Sources Science and Technology,vol.31,2022,pp.094009.
+E + NH => E + E + NH^+                     ! BOLSIG NH -> NH^+ 
+E + NH => E + E + H + N^+                  ! BOLSIG NH -> N^+ 
+E + NH => E + N + H                        ! 4.64d-10*Te**0.50*exp(-9.98d4/Te)
+
+#--------------------------------------------------------------------------------
+# THE Electron collision reactions of H2
+#--------------------------------------------------------------------------------
+
+#Itikawa database from www.lxcat.net
+E + H2 => H + H^-                      ! BOLSIG H2 -> H^- + H
+
+#Phelps database from www.lxcat.net
+E + H2 => E + H2                           ! BOLSIG H2 -> H2(j0-2)(0.044eV)
+E + H2 => E + H2                           ! BOLSIG H2 -> H2(j1-3)(0.073eV)
+E + H2 => E + H2(v1)                       ! BOLSIG H2 -> H2(v1)(0.516eV)
+E + H2 => E + H2(v2)                       ! BOLSIG H2 -> H2(v2)(1eV)
+E + H2 => E + H2(v3)                       ! BOLSIG H2 -> H2(v3)(1.5eV)
+E + H2 => E + H2(A)                        ! BOLSIG H2 -> @R
+    @R = H2(B3SIG)(8.9eV)  H2(B1SIG)(11.3eV)  H2(C3PI)(11.75eV)  H2(A3SIG)(11.8eV)  H2(C1PI)(12.4eV)  H2(G1SIG)(13.86eV)  H2(D3PI)(14.0eV)   H2(RYDBERG_SUM)(15.2eV) 
+E + H2 => E + H + H                        ! BOLSIG H2 -> @R
+    @R = H(15.0eV) H(16.6eV)
+
+#--------------------------------------------------------------------------------
+# THE Electron collision reactions of H
+#--------------------------------------------------------------------------------
+#Morgan database from www.lxcat.net
+E + H => E + E + H^+                     ! BOLSIG H -> H^+ 
+
+#--------------------------------------------------------------------------------
+# THE Electron collision reactions of N2
+#--------------------------------------------------------------------------------
+#Phelps database from www.lxcat.net
+E + N2 => E + N2(v1)                       ! BOLSIG N2 -> @R
+    @R = N2(v1)  N2(v1res)
+E + N2 => E + N2(v2)                       ! BOLSIG N2 -> N2(v2)
+E + N2 => E + N2(v3)                       ! BOLSIG N2 -> N2(v3)
+E + N2 => E + N2(v4)                       ! BOLSIG N2 -> N2(v4)
+E + N2 => E + N2(v5)                       ! BOLSIG N2 -> N2(v5)
+E + N2 => E + N2(v6)                       ! BOLSIG N2 -> N2(v6)
+E + N2 => E + N2(v7)                       ! BOLSIG N2 -> N2(v7)
+E + N2 => E + N2(v8)                       ! BOLSIG N2 -> N2(v8)
+E + N2 => E + N2(A3)                       ! BOLSIG N2 -> @R    
+    @R = N2(A3,v0-4)  N2(A3,v5-9)  N2(A3,v10-)
+E + N2 => E + N2(B3)                       ! BOLSIG N2 -> @R   
+    @R = N2(B3)  N2(W3)  N2(B'3)
+E + N2 => E + N2(a'1)                      ! BOLSIG N2 -> @R   
+    @R = N2(a'1)  N2(a1)  N2(w1)
+E + N2 => E + N2(C3)                       ! BOLSIG N2 -> @R
+    @R = N2(C3)  N2(E3)  N2(a''1)
+E + N2 => E + N + N(2D)                    ! BOLSIG N2 -> N2(SUM)
+E + N2 => E + E + N2^+                     ! BOLSIG N2 -> N2^+
+
+#Biagi database from www.lxcat.net
+E + N2 => E + N + N(2D)                    ! BOLSIG N2 -> N + N(2D)
+E + N2 => E + N + N(2P)                    ! BOLSIG N2 -> N + N(2P)
+
+#--------------------------------------------------------------------------------
+# THE Electron collision reactions of N
+#--------------------------------------------------------------------------------
+#Morgan database from www.lxcat.net
+E + N => E + E + N^+                      ! BOLSIG N -> N^+
+#------------------------------------------------------------------------------
+#  three-body processes
+#------------------------------------------------------------------------------
+# B Gordiets., Plasma Sources Sci. Technol. 7(1998)363-378
+N + N + @M => N2(A3) + @M                  ! 1.70d-33*@R
+     @M = N2     H2
+     @R = 1.0d0  1.0d0
+N + N + @M => N2(A3) + @M                  ! 1.00d-32*@R
+     @M = N      H
+     @R = 1.0d0  1.0d0
+N + N + @M => N2(B3) + @M                  ! 2.40d-33*@R
+     @M = N2     H2
+     @R = 1.0d0  1.0d0
+N + N + @M => N2(B3) + @M                  ! 1.40d-32*@R
+     @M = N      H
+     @R = 1.0d0  1.0d0
+N + N + @M => N2 + @M                      ! 8.30d-34*exp(500.0d0/Tgas)*@R
+     @M = N2     H2
+     @R = 1.0d0  1.0d0
+H + H + H2 => H2 + H2                      ! 8.80d-33*(300.0d0/Tgas)**0.60
+H + H + N2 => H2 + N2                      ! 8.30d-33*(300.0d0/Tgas) 
+N + H + @M => NH + @M                      ! 1.00d-33*@R
+     @M = N2     H2
+     @R = 1.0d0  1.0d0
+H + NH + @M => NH2 + @M                    ! 1.00d-32*@R
+     @M = N2     H2
+     @R = 1.0d0  1.0d0
+H + NH2 + @M => NH3 + @M                   ! 5.50d-30*@R
+     @M = N2     H2 
+     @R = 1.0d0  1.0d0
+NH + H2 + @M => NH3 + @M                   ! 2.50d-35*(Tgas/300.0d0)*exp(1700.0d0/Tgas)*@R
+     @M = N2     H2
+     @R = 1.0d0  1.0d0
+# Jungmi Hong, et al., J. Phys. D：Appl. Phys. 50(2017)154005
+N + H2 + @M => NH2 + @M                    ! 2.60d-37*@R
+     @M = N2     H2  
+     @R = 1.0d0  1.0d0
+
+#-----------------------------------------------------------------------
+# electron-ion recombination reactions
+#-----------------------------------------------------------------------
+# M. Capitelli, et al., Plasma Kinetics in Atmospheric Gases, Springer-Verlag, Berlin, Heidelberg, 2000.page141
+E + H2^+ => H + H                          ! 3.00d-08*(300.0d0/Te)**0.50 
+E + H3^+ => H + H +H                       ! 1.10d-07*(300.0d0/Te)**0.97
+E + H3^+ => H2 + H                         ! 4.50d-08*(300.0d0/Te)**0.97
+E + N2^+ => N + N                          ! 9.00d-08*(300.0d0/Te)**0.39
+E + N2^+ => N + N(2D)                      ! 8.10d-08*(300.0d0/Te)**0.39
+E + N2^+ => N + N(2P)                      ! 9.00d-09*(300.0d0/Te)**0.39
+E + N3^+ => N2 + N                         ! 2.00d-07*(300.0d0/Te)**0.50
+E + N4^+ => N2 + N2                        ! 2.30d-06*(300.0d0/Te)**0.53
+E + N2H^+ => N2 + H                        ! 7.10d-07*(300.0d0/Te)**0.72
+# UMIST RATE12, astrochemistry.net.
+E + N^+ => N                               ! 3.50d-12*(300.0d0/Te)**0.53*exp(3.2d0/Te)
+E + H^+ => H                               ! 3.50d-12*(300.0d0/Te)**0.75
+E + NH^+ => N + H                          ! 4.30d-08*(300.0d0/Te)**0.50
+E + NH2^+ => NH + H                        ! 9.21d-08*(300.0d0/Te)**0.79*exp(-17.1d0/Te)
+E + NH2^+ => N + H + H                     ! 1.78d-07*(300.0d0/Te)**0.80*exp(-17.1d0/Te)
+E + NH3^+ => NH + H + H                    ! 1.55d-07*(300.0d0/Te)**0.50
+E + NH3^+ => NH2 + H                       ! 1.55d-07*(300.0d0/Te)**0.50
+E + NH4^+ => NH2 + H2                      ! 4.72d-08*(300.0d0/Te)**0.60
+E + NH4^+ => NH2 + H + H                   ! 3.77d-08*(300.0d0/Te)**0.60
+E + NH4^+ => NH3 + H                       ! 8.49d-07*(300.0d0/Te)**0.60
+E + N2H^+ => NH + N                        ! 1.92d-08*(300.0d0/Te)**0.84
+# Anthony C. DeFilipo, Combustion and Flame, 172 (2016) 38-48.
+E + H^+ + E => H + E                       ! 1.29d-19*(300.0d0/Te)**4.50
+E + N^+ + E => N + E                       ! 1.61d-19*(300.0d0/Te)**4.50
+E + N2^+ + E => N2 + E                     ! 2.08d-19*(300.0d0/Te)**4.50
+E + H2^+ + E => H2 + E                     ! 1.99d-19*(300.0d0/Te)**4.50
+# A. StFeikovskiy, N. Aleksandrov, Mechanism of Plasma-Assisted Ignition for H2 and C1-C5 HydrocFebons, 55th AIAA Aerospace Sciences Meeting, 2017.
+E + N3^+ => N + N2(B3)                     ! 4.30d-07*(300.0d0/Te)**0.50
+E + N3^+ => N + N2(A3)                     ! 4.30d-07*(300.0d0/Te)**0.50
+E + N^+ + N2 => N + N2                     ! 9.35d-21*(300.0d0/Te)**2.50
+E + N2^+ + N2 => N2(B3) + N2               ! 9.35d-21*(300.0d0/Te)**2.50
+
+#-----------------------------------------------------------------------
+#
+# Ammonia Reactions (NH3)
+#
+#-----------------------------------------------------------------------
+#Electron-ion recombination NH_i* from CFerasco, Esther, et al. Physical Chemistry Chemical Physics 13.43 (2011): 19561-19572.
+NH^+ + E => N + H 								    	! 4.30d-8 * (0.026/Te)**0.5
+NH2^+ + E => NH + H 									! 1.02d-7 * (0.026/Te)**0.5
+NH2^+ + E => N + 2H 									! 1.98d-7 * (0.026/Te)**0.5
+NH3^+ + E => NH + 2H 									! 1.55d-7 * (0.026/Te)**0.5
+NH3^+ + E => NH2 + H 									! 1.55d-7 * (0.026/Te)**0.5
+NH4^+ + E => NH3 + H 									! 8.01d-7 * (0.026/Te)**0.605
+NH4^+ + E => NH2 + 2H 									! 1.23d-7 * (0.026/Te)**0.605
+N2H^+ + E => N2 + H 									! 7.1d-7 * (0.026/Te)**0.72
+
+#-----------------------------------------------------------------------
+#
+# NHx reactions with Ny 
+#
+#-----------------------------------------------------------------------
+#Hong, Murphy, et. al. data: 
+#--------------------------------------------------------------------------------
+#Ion-molecule reaction - CFerasco et al.  Seems huge problem in this section 
+#all removed but included back eventually 26/09/2014
+#If it's based on the Maxwell dist. with high Te then shouldn't be matched well
+#should have smaller value, which can influence on H and N number density
+#--------------------------------------------------------------------------------
+N + NH => H + N2                                ! 5d-11
+H + NH => N + H2                                ! 5.4d-11*exp(-165/Tgas)
+NH + NH => H2 + N2                              ! 5d-14*(Tgas/300)
+NH + NH => N + NH2                              ! 1.7d-12*(Tgas/300)**1.5
+NH + NH => N2 + 2H                              ! 8.5d-11
+H + NH2 => H2 + NH                              ! 6.6d-11*exp(-1840/Tgas)
+N + NH2 => N2 + 2H                              ! 1.2d-10
+N + NH2 => N2 + H2                              ! 1.2d-10
+NH + NH2 => NH3 + N                             ! 1.66d-12
+H2 + NH2 => NH3 + H                             ! 5.4d-11*exp(-6492/Tgas)
+H + NH3 => NH2 + H2                             ! 8.4d-14*(Tgas/300)**4.1*exp(-4760/Tgas)
+#从NH3.inp文件迁移过来的反应
+NH2 + NH2  => NH + NH3                           !5.07d-15*(298.0d0/Tgas)**3.53*exp(-278.0d0/Tgas)
+NH3 + ANY_NEUTRAL => NH2 +H+ANY_NEUTRAL          !4.17d-8*exp(-47149.0d0/Tgas)
+NH3 + ANY_NEUTRAL => NH +H2+ANY_NEUTRAL          !1.05d-9*exp(-47029.0d0/Tgas)
+H + NH3  =>   H2 + NH2                           !8.40d-14*(Tgas/300)**4.1*exp(-4760/Tgas)
+N + H2 => NH + H                                 !3.90d-10*exp(-15775.0d0/Tgas)
+N2 + H => NH + N                                 !5.27d-10*(298/Tgas)**0.5*exp(-74453.0d0/Tgas)
+H2 + NH => H + NH2                               !3.50d-11*exp(-7758.0d0/Tgas)
+NH3 + NH => NH2 + NH2                            !2.33d-14*(298.0d0/Tgas)**3.41*exp(-7350.0d0/Tgas)
+NH2 + N => NH + NH                             !2.99d-13*exp(-7600.0d0/Tgas)*2
+
+
+!-----------------------------------------------------------------------------
+! Vibration-Vibration (V-V) Energy TransFer: N2(v) -> NH3(v2)
+! Source: Taneja et al., Supp Mat Table A.1 [Ref: J. Chem. Phys. 61 (1974) 3164]
+!-----------------------------------------------------------------------------
+N2(v1) + NH3 => N2 + NH3(v2)                    ! 8.6d-11
+N2(v2) + NH3 => N2 + NH3(v2)                    ! 1.5d-10
+N2(v3) + NH3 => N2 + NH3(v2)                    ! 1.2d-10
+N2(v4) + NH3 => N2 + NH3(v2)                    ! 1.6d-10
+N2(v5) + NH3 => N2 + NH3(v2)                    ! 1.5d-10
+N2(v6) + NH3 => N2 + NH3(v2)                    ! 2.3d-10
+N2(v7) + NH3 => N2 + NH3(v2)                    ! 4.5d-11
+N2(v8) + NH3 => N2 + NH3(v2)                    ! 1.1d-10
+
+#--------------------------------------------------------------------------------
+# A. Minimal gas-phase patch #
+#--------------------------------------------------------------------------------
+N2(A3) + NH3 => N2 + NH2 + H           ! 8.50d-11
+N2(a'1) + N2 => N2(B3) + N2            ! 1.90d-13
+N2(a'1) + N2 => N2(C3) + N2            ! 1.00d-11*exp(-30500.0d0/Tgas)
+N2(B3) + H2 => N2(A3) + H2             ! 2.50d-11
+N2(B3) + N2 => N2(A3) + N2             ! 3.00d-11
+N2(B3) + N => N2(A3) + N               ! 1.00d-10
+N2(B3) + N2 => N2(A3) + N2(v6)         ! 3.00d-11
+N2(B3) + N2(v1) => N2(A3) + N2(v7)     ! 3.00d-11
+N2(B3) + N2(v2) => N2(A3) + N2(v8)     ! 3.00d-11
+N2(C3) + N2 => N2(B3) + N2(A3)         ! 4.60d-10*exp(-28900.0d0/Tgas)
+# --- closure for excited N atoms ---
+N(2D) + N2 => N + N2                   ! 2.30d-14*exp(-510/Tgas)
+N(2D) + H2 => NH + H                   ! 2.30d-12
+N(2D) + NH3 => NH + NH2                ! 1.10d-10
+N(2P) + N2 => N + N2                   ! 2.00d-18
+N(2P) + N => N(2D) + N                 ! 1.80d-12
+N(2P) + H2 => H + NH                   ! 2.50d-14
+N(2P) => N(2D)                         ! 1.58d-01
+N(2D) => N                             ! 2.04d-05
+N(2P) => N                             ! 9.00d-02
+# --- closure for H- ---
+H^- + H2^+ => H + H + H                ! 2.00d-7*(300.0d0/Tgas)
+H^- + H3^+ => H2 + H + H               ! 2.00d-7*(300.0d0/Tgas)
+H^- + N2^+ => N2 + H                   ! 2.00d-7*(300.0d0/Tgas)
+H^- + N4^+ => N2 + N2 + H              ! 2.00d-7*(300.0d0/Tgas)
+H^- + N2H^+ => N2 + H2                 ! 2.00d-7*(300.0d0/Tgas)
+# --- ion network closure: H3+, N2H+, NH4+, N3+, N4+ ---
+H2^+ + H2 => H3^+ + H                  ! 2.00d-9
+N^+ + NH3 => N2H^+ + H2                ! 2.12d-10
+N2^+ + H2 => N2H^+ + H                 ! 2.00d-9
+H2^+ + N2 => H + N2H^+                 ! 2.00d-9
+NH^+ + N2 => N2H^+ + N                 ! 6.5d-10
+N2H^+ + NH3 => N2 + NH4^+              ! 2.30d-9
+NH^+ + NH3 => NH4^+ + N                ! 6.00d-10
+NH2^+ + NH3 => NH + NH4^+              ! 1.15d-9
+NH3^+ + NH3 => NH2 + NH4^+             ! 2.10d-9
+N2^+ + N2(A3) => N + N3^+              ! 3.00d-10
+N3^+ + N => N2 + N2^+                  ! 6.60d-11
+N2^+ + N2 + N => N3^+ + N2             ! 9.00d-30*exp(400.0d0/Tgas)
+N^+ + N2 + N2 => N3^+ + N2             ! 1.70d-29*(300.0d0/Tgas)**2.1
+N2^+ + N2 + N2 => N4^+ + N2            ! 5.20d-29*(300.0d0/Tgas)**2.2
+N4^+ + N => N2 + N2 + N^+              ! 1.00d-11
+N4^+ + N2 => N2 + N2 + N2^+            ! 2.10d-16*exp(Tgas/121.0d0)
+#-----------------------------------------------------------------------------
+#   wall reaction
+#-----------------------------------------------------------------------------
+N2(B3) => N2(A3)                       ! 1.34d5
+N2(C3) => N2(B3)                       ! 2.45d7
+N2(A3) => N2  !74.1
+N2(a'1) => N2  !74.1
+N2(v8) => N2(v7)  !33.4
+N2(v7) => N2(v6)  !33.4
+N2(v6) => N2(v5)  !33.4
+N2(v5) => N2(v4)  !33.4
+N2(v4) => N2(v3)  !33.4
+N2(v3) => N2(v2)  !33.4
+N2(v2) => N2(v1)  !33.4
+N2(v1) => N2     !33.4
+H2(A) => H2  !27.8
+H2(v3) => H2(v2)  !27.8
+H2(v2) => H2(v1)  !27.8
+H2(v1) => H2     !27.8
+
+#-----------------------------------------------------------------------------
+#   E–R reactions
+#-----------------------------------------------------------------------------
+N + NFe => N2 + Fe	! 2.74e-15
+H + HFe => H2 + Fe	! 2.56e-15
+
+END
+
+

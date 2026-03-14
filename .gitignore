@@ -1,0 +1,9 @@
+.vs/
+x64/
+*.exe
+*.pdb
+*.obj
+*.mod
+*.ilk
+*.log
+*.dat

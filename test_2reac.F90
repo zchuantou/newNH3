@@ -17,9 +17,9 @@ program test_2reac
   ! ---------------------------------------------------------------------------
 
   ! NH3 裂解正式算例的进料组成
-  double precision, parameter :: x_nh3 = 0.0202d0
-  double precision, parameter :: x_h2  = 0.0d0
-  double precision, parameter :: x_n2  = 0.9798d0
+  double precision, parameter :: x_nh3 = 0.039d0
+  double precision, parameter :: x_h2  = 0.001d0
+  double precision, parameter :: x_n2  = 0.96d0
   double precision, parameter :: x_fe  = 0.0d0
 
   ! 气体状态参数
@@ -32,7 +32,7 @@ program test_2reac
   ! 300 K, 1 bar, 98% N2 / 2% NH3, 3 kHz, 200 ns, 300 个脉冲, 30 Td 峰值
   double precision, parameter :: pulse_width = 200.0d-9
   double precision, parameter :: reduced_fieldyh = 10.0d0
-  double precision, parameter :: reduced_field_peak = 140.0d0
+  double precision, parameter :: reduced_field_peak = 120.0d0
   integer,          parameter :: frequency = 3000
   integer,          parameter :: ipulses = 300
   double precision, parameter :: dtime_on = 1.0d-10
@@ -54,7 +54,7 @@ program test_2reac
   integer,          parameter :: init_fixed = 0
   integer,          parameter :: init_from_power = 1
   integer,          parameter :: electron_init_mode = init_fixed
-  double precision, parameter :: ne_init_fixed = 1.0d10 ! cm-3
+  double precision, parameter :: ne_init_fixed = 1.0d12 ! cm-3
 
   ! 放电相位、三角波分段和输出文件单元号
   integer,          parameter :: state_discharge = 0
@@ -66,6 +66,7 @@ program test_2reac
   integer,          parameter :: unit_diag = 2
   integer,          parameter :: unit_final = 3
   integer,          parameter :: n_optional_species = 7
+  logical,          parameter :: enable_diag_output = .false.
 
   ! 物种索引、当前相位状态和可选输出标记
   integer :: i
@@ -194,12 +195,12 @@ program test_2reac
   ! out_yanzheng.dat  时间推进过程中的诊断量
   ! out_final.dat     算例结束时的全物种密度
   open(unit = unit_fraction, file = 'out_fraction.dat', status = 'replace')
-  open(unit = unit_diag, file = 'out_yanzheng.dat', status = 'replace')
   open(unit = unit_final, file = 'out_final.dat', status = 'replace')
+  if (enable_diag_output) open(unit = unit_diag, file = 'out_yanzheng.dat', status = 'replace')
 
   call write_fraction_header(unit_fraction)
-  call write_diag_header(unit_diag)
   call write_final_header(unit_final)
+  if (enable_diag_output) call write_diag_header(unit_diag)
 
   ! 打印本次算例的关键初始量，便于先核对工况和初始状态是否正确
   write(*, '(A,1PE12.4)') 'N_gas [cm-3] = ', n_gas
@@ -305,7 +306,9 @@ program test_2reac
       qtplaskin_user_data(4) = p_dtcj_now
 
       ! 逐步写出诊断量，便于检查脉冲波形、相位切换和输运响应
-      call write_diag_row(unit_diag, time, phase_code, reduced_field_now, electron_field_now, electron_temperature_now, p_dtcj_now, ec, dtimeh)
+      if (enable_diag_output) then
+        call write_diag_row(unit_diag, time, phase_code, reduced_field_now, electron_field_now, electron_temperature_now, p_dtcj_now, ec, dtimeh)
+      end if
       step_count = step_count + 1
       if (mod(step_count, 100) == 0) then
         pulse_time_ns = max(time - t_cycle_start, 0.0d0) * 1.0d9
@@ -332,8 +335,8 @@ program test_2reac
   call write_final_row(unit_final, time, reduced_field_now)
 
   close(unit_fraction)
-  close(unit_diag)
   close(unit_final)
+  if (enable_diag_output) close(unit_diag)
 
 contains
 

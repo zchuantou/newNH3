@@ -7,6 +7,8 @@ program test_2reac
   ! 这样即使重新从 NH3.inp 生成 zdplaskin_m.F90，也不需要再手改生成文件。
   double precision :: cat_switch
   common /cat_switch_blk/ cat_switch
+  double precision :: plasma_surface_switch
+  common /plasma_surface_switch_blk/ plasma_surface_switch
 
   double precision, parameter :: blzm_k = 1.380649d-23       ! J/K
   double precision, parameter :: q_element = 1.602176634d-19 ! C
@@ -16,29 +18,48 @@ program test_2reac
   ! ---------------------------------------------------------------------------
   ! 参数区：后续更换工况时，优先修改这一段
   ! 1. 气相进料组成：x_nh3 + x_h2 + x_n2 必须等于 1
-  ! 2. x_fe 仅在当前机理包含 FE 位点/表面态时生效，不参与气相进料守恒
+  ! 2. fe_site_density0 是固定催化剂装填量对应的初始 Fe 总位点数密度
+  !    它不参与气相进料守恒，也不随 gas_t / pressure 自动缩放
   ! 3. 论文主文默认工况：1 bar, 300 K, 98% N2 / 2% NH3, 3 kHz, 200 ns
   ! 4. 脉冲驱动量是功率密度三角波；E/N 由 p(t) 和 sigma 实时反算
   ! 5. 电子初值默认使用固定种子电子，保留旧的兼容初始化模式
   ! 6. 如果只是想改“论文工况”，通常只需要改这一段和下面的输出开关；
   !    不要优先去动主循环和 contains 里的辅助过程。
+  !
+  ! 实际修改时可按下面顺序找入口：
+  ! - 改模式：只改 simulation_mode
+  ! - 改气相进料：只改 x_nh3 / x_h2 / x_n2
+  ! - 改催化剂装填量：改 fe_site_density0
+  ! - 改温压：只改 gas_t / pressure
+  ! - 改总反应时间：优先改 frequency / ipulses；纯热模式也沿用这套时间轴
+  ! - 改脉冲宽度或场强上限：改 pulse_width / power_density_peak_target / reduced_field_peak_target
+  ! - 改输出：改 enable_* 这一组开关；但纯热模式会自动屏蔽等离子体专用输出
   ! ---------------------------------------------------------------------------
 
   ! NH3 裂解论文基准气相进料组成
   double precision, parameter :: x_nh3 = 1.0d0
   double precision, parameter :: x_h2  = 0.0d0
   double precision, parameter :: x_n2  = 0.0d0
-  double precision, parameter :: x_fe  = 0.0d0
-  ! 催化模式开关：
-  ! case_pure_discharge    -> cat_switch = 0.0d0，关闭所有已乘 cat_switch 的表面反应
-  ! case_plasma_catalytic  -> cat_switch = 1.0d0，开启完整放电催化机理
+  ! fe_site_density0 表示初始 Fe 总位点数密度，单位 cm-3。
+  ! 这里采用固定绝对值，模拟“催化剂装填量固定”。
+  ! 后续即使改 gas_t 或 pressure，初始 Fe 总位点数也不会跟着 n_gas 改变。
+  ! 当前默认值取自旧写法 x_fe*n_gas 在 773.15 K、1 atm 下的等效结果。
+  double precision, parameter :: fe_site_density0 = 2.71455d17
+  ! 三模式开关：
+  ! case_pure_discharge         -> plasma_enabled=.true. , catalyst_enabled=.false.
+  ! case_plasma_catalytic       -> plasma_enabled=.true. , catalyst_enabled=.true.
+  ! case_pure_thermal_catalytic -> plasma_enabled=.false., catalyst_enabled=.true.
+  ! 注意：simulation_mode 目前是编译期常量。
+  ! 也就是说切模式的方法是“改这里 -> 重新生成/编译”，不是运行时输入。
   integer,          parameter :: case_pure_discharge = 0
   integer,          parameter :: case_plasma_catalytic = 1
-  integer,          parameter :: catalyst_mode = case_plasma_catalytic
+  integer,          parameter :: case_pure_thermal_catalytic = 2
+  integer,          parameter :: simulation_mode = case_pure_discharge
 
   ! 气体状态参数
+  ! 纯热催化最常改的是 gas_t；若改 pressure，n_gas 会随之自动重算。
   double precision, parameter :: pressure = 101325.0d0 ! Pa
-  double precision, parameter :: gas_t = 723.15d0        ! K
+  double precision, parameter :: gas_t = 773.15d0        ! K
   double precision, parameter :: n_gas = pressure / (blzm_k * gas_t) * 1.0d-6 ! cm-3
 
   ! 放电参数：
@@ -57,16 +78,23 @@ program test_2reac
   ! 当前生成模块内部的 BOLSIG 网格最小场强是 0.1 Td。
   ! 这里把 0.1 Td 仅保留给“放电段、且低导电率回算失效”时的数值保护；
   ! afterglow 则显式设为 0 Td，避免求解器在余晖阶段继续按 0.1 Td 触发电子活化。
-  double precision, parameter :: reduced_field_floor = 1.0d-1 ! Td
+  double precision, parameter :: reduced_field_floor = 1.0d-2 ! Td
   double precision, parameter :: reduced_field_afterglow = 0.0d0 ! Td
+  ! 纯热模式下 frequency 和 ipulses 仍然有效，因为程序复用了现有 pulse/cycle 时间轴来表示总反应时间。
+  ! 若只想让纯热算得更久或更短，优先改这两个量，而不是去改主循环。
   integer,          parameter :: frequency = 5000
-  integer,          parameter :: ipulses = 2500
-  double precision, parameter :: dtime_on = 1.0d-11
-  double precision, parameter :: dtime_off = 1.0d-9
-  double precision, parameter :: atol_cfg = 1.0d1
-  double precision, parameter :: rtol_cfg = 1.0d0
-  double precision, parameter :: sigma_floor = 1.0d-30
-  double precision, parameter :: neutral_density_floor = 1.0d-30
+  integer,          parameter :: ipulses = 2078
+  double precision, parameter :: dtime_on = 2.0d-11
+  double precision, parameter :: dtime_off = 5.0d-8
+  ! 纯热模式不要直接跨整个周期积分。
+  ! dtime_thermal 建议从 1e-6 s 或更小开始；若仍有收敛问题，再继续减小。
+  double precision, parameter :: dtime_thermal = 5.0d-7
+  double precision, parameter :: atol_plasma_cfg = 1.0d1
+  double precision, parameter :: rtol_plasma_cfg = 1.0d-6
+  double precision, parameter :: atol_thermal_cfg = 1.0d0
+  double precision, parameter :: rtol_thermal_cfg = 1.0d-8
+  double precision, parameter :: sigma_floor = 1.0d-40
+  double precision, parameter :: neutral_density_floor = 1.0d-40
   ! BOLSIG+ 在每个新 E/N 点都可能触发一次新的玻尔兹曼求解。
   ! 功率驱动下反算得到的 E/N 仍可能在每个时间步都略有变化。
   ! 这里保留 0.1 Td 更新阈值，把连续波形近似为足够细的阶梯波，
@@ -78,6 +106,9 @@ program test_2reac
   ! 电子初始密度模式：
   ! init_fixed 直接使用固定种子电子密度；
   ! init_from_power 保留旧代码中的兼容写法，默认不启用
+  ! 纯热催化模式下这里可以保持 0；
+  ! 纯放电/放电催化模式下若使用 init_fixed，则 ne_init_fixed 必须 > 0。
+  ! 如果你切回放电模式后程序一启动就 stop 1，优先先看这里是不是还保持了 0。
   integer,          parameter :: init_fixed = 0
   integer,          parameter :: init_from_power = 1
   integer,          parameter :: electron_init_mode = init_fixed
@@ -104,8 +135,8 @@ program test_2reac
   ! 电子不单独衰减，而是在正/负离子更新后按准中性重设。
   ! 使用 species_charge(k) 识别离子，覆盖所有正/负离子。
   logical,          parameter :: enable_charge_wall_losses  = .true.
-  double precision, parameter :: tau_wall_ion_default       = 1.0d-5   ! s  (100 us)越小，离子往壁面损失越快
-  double precision, parameter :: ne_floor_transport         = 1.0d3    ! cm-3
+  double precision, parameter :: tau_wall_ion_default       = 5.0d-5   ! s  (100 us)越小，离子往壁面损失越快
+  double precision, parameter :: ne_floor_transport         = 0.0d0    ! cm-3
 
   ! --- B. 驻留时间 / 流动刷新框架（默认关闭）---
   ! 开启后对入口物种 NH3/H2/N2 施加指数松弛：
@@ -143,6 +174,9 @@ program test_2reac
   integer,          parameter :: n_optional_species = 7
   integer,          parameter :: n_periodic_metrics = 4
   integer,          parameter :: n_rop_species = 8
+  ! 这组开关主要面向“放电分析”。
+  ! 纯热模式下，代码会自动把 periodic/target/Fig7/Fig8/QT 保存这些等离子体专用分析关掉；
+  ! 因此你平时可以先按放电需要配置它们，不必为了纯热模式再手动改一遍。
   ! 这两个开关只控制主驱动自己的额外输出文件，不影响 QTPlasKin 的 qt_* 文件。
   ! 下面两个 QT 节流参数会传给生成模块：
   ! qtplaskin_rtol_cfg 控制 qt_conditions/qt_densities 要变化多大才写一行；
@@ -202,9 +236,16 @@ program test_2reac
   integer :: target_window_pulse(target_window_capacity)
   integer :: fig8_target_species_idx
   logical :: field_update_needed, trace_debug_step
-  logical :: fe_species_enabled
+  logical :: plasma_enabled, catalyst_enabled
+  logical :: surface_proxy_enabled, fe_species_enabled
+  logical :: enable_pulse_start_reseed_effective
+  logical :: enable_diag_output_effective, enable_pulse_debug_effective
+  logical :: enable_periodic_state_check_effective, enable_target_window_effective
+  logical :: enable_fig7_sensitivity_effective, enable_fig8_gas_pathways_effective
+  logical :: enable_qtplaskin_save_effective
   logical :: optional_present(n_optional_species)
   logical, allocatable :: is_gas_heavy(:)
+  logical, allocatable :: is_pure_thermal_species_allowed(:)
   logical :: first_field_update
   logical :: nh4p_present, hminus_present, periodic_state_has_prev, periodic_state_reached
   logical :: periodic_metric_active(n_periodic_metrics)
@@ -226,6 +267,7 @@ program test_2reac
   double precision :: reduced_field_now, reduced_field_phys_now
   double precision :: reduced_field_target, last_applied_field
   double precision :: power_density_peak, power_density_target
+  double precision :: atol_runtime_cfg, rtol_runtime_cfg
 
   ! 电子输运系数、实际电场和电子温度
   double precision :: mobility_n, mobility_n_now, mobility_si
@@ -304,7 +346,21 @@ program test_2reac
   call validate_feed_definition()
 
   call ZDPlasKin_init()
-  call configure_catalyst_mode()
+  call configure_simulation_mode()
+  surface_proxy_enabled = .false.
+  fe_species_enabled = .false.
+  enable_pulse_start_reseed_effective = plasma_enabled .and. enable_pulse_start_reseed
+  enable_diag_output_effective = plasma_enabled .and. enable_diag_output
+  enable_pulse_debug_effective = plasma_enabled .and. enable_pulse_debug
+  enable_periodic_state_check_effective = plasma_enabled .and. enable_periodic_state_check
+  enable_target_window_effective = plasma_enabled .and. enable_target_window
+  enable_fig7_sensitivity_effective = plasma_enabled .and. enable_fig7_sensitivity
+  enable_fig8_gas_pathways_effective = plasma_enabled .and. enable_fig8_gas_pathways
+  enable_qtplaskin_save_effective = plasma_enabled
+  analysis_full_run_active = plasma_enabled .and. analysis_force_full_run .and. &
+       (enable_fig7_sensitivity_effective .or. enable_fig8_gas_pathways_effective)
+  stop_after_target_window_effective = enable_target_window_effective .and. stop_after_target_window .and. &
+       (.not. analysis_full_run_active)
 
   ! 初始化后先建立物种索引表，后续不再使用旧机理里的硬编码下标
   call ZDPlasKin_get_species_index('e', ie)
@@ -316,28 +372,23 @@ program test_2reac
   call ZDPlasKin_get_species_index('NH', inh)
   call ZDPlasKin_get_species_index('NH2', inh2)
   call ZDPlasKin_get_species_index('NH3', inh3)
-  call require_species_index('N(S)', ins, 'surface proxy species')
-  call require_species_index('H(S)', ihs, 'surface proxy species')
-  call require_species_index('NH(S)', inhs, 'surface proxy species')
-  call require_species_index('NH2(S)', inh2s, 'surface proxy species')
-  call initialize_fe_species()
-  write(*, '(A)') 'Surface proxy species (S) detected and tracked.'
+  call initialize_surface_proxy_species()
+  if (catalyst_enabled) call initialize_fe_species()
   call initialize_optional_species()
-  call initialize_periodic_state_monitor()
-  call initialize_target_window_monitor()
+  if (enable_periodic_state_check_effective) call initialize_periodic_state_monitor()
+  if (enable_target_window_effective) call initialize_target_window_monitor()
   call build_gas_heavy_mask()
+  call build_pure_thermal_species_mask()
   call initialize_transport_models()
-  analysis_full_run_active = analysis_force_full_run .and. (enable_fig7_sensitivity .or. enable_fig8_gas_pathways)
-  stop_after_target_window_effective = stop_after_target_window .and. (.not. analysis_full_run_active)
   fig8_target_species_idx = 0
-  if (enable_fig8_gas_pathways) then
+  if (enable_fig8_gas_pathways_effective) then
     call find_optional_species(fig8_target_species, fig8_target_species_idx, trace_debug_step)
     if (.not. trace_debug_step) then
       write(*, '(A,A,A)') 'ERROR: Figure 8 target species <', trim(fig8_target_species), '> is missing from the current mechanism.'
       stop 1
     end if
   end if
-  if (enable_fig7_sensitivity) then
+  if (enable_fig7_sensitivity_effective) then
     if (fig7_target_metric /= target_nh3_conversion_end) then
       write(*, '(A,I6)') 'ERROR: unsupported fig7_target_metric = ', fig7_target_metric
       stop 1
@@ -349,18 +400,23 @@ program test_2reac
   end if
 
   density(:) = 0.0d0
-  call ZDPlasKin_set_conditions(GAS_TEMPERATURE = gas_t, REDUCED_FREQUENCY = 0.0d0, REDUCED_FIELD = reduced_field_floor)
+  if (plasma_enabled) then
+    call ZDPlasKin_set_conditions(GAS_TEMPERATURE = gas_t, REDUCED_FREQUENCY = 0.0d0, REDUCED_FIELD = reduced_field_floor)
+  else
+    call ZDPlasKin_set_conditions(GAS_TEMPERATURE = gas_t, REDUCED_FREQUENCY = 0.0d0, REDUCED_FIELD = reduced_field_afterglow)
+  end if
 
   ! 初始条件假设：
   ! 1. 气相初始包含论文基准进料 NH3/N2/H2
   ! 2. 表面代理物种 (S) 初值沿用 density(:)=0 的默认值
   ! 3. Fe 相关中间物种仅在机理包含对应物种时才初始化
-  ! 4. (S) 与 FE/NFE/HFE/NHFE/NH2FE 都不并入 E/N 背景数密度
+  ! 4. 采用固定的初始 Fe 总位点数密度，不再随 n_gas 自动缩放
+  ! 5. (S) 与 FE/NFE/HFE/NHFE/NH2FE 都不并入 E/N 背景数密度
   call ZDPlasKin_set_density('NH3', x_nh3 * n_gas)
   call ZDPlasKin_set_density('H2', x_h2 * n_gas)
   call ZDPlasKin_set_density('N2', x_n2 * n_gas)
-  if (fe_species_enabled) then
-    call ZDPlasKin_set_density('FE', x_fe * n_gas)
+  if (catalyst_enabled .and. fe_species_enabled) then
+    call ZDPlasKin_set_density('FE', fe_site_density0)
     call ZDPlasKin_set_density('NFE', 0.0d0)
     call ZDPlasKin_set_density('HFE', 0.0d0)
     call ZDPlasKin_set_density('NHFE', 0.0d0)
@@ -372,11 +428,21 @@ program test_2reac
   gas_neutral_density_now = get_gas_heavy_density()
   gas_neutral_density_0 = gas_neutral_density_now
 
+  if (plasma_enabled) then
+    atol_runtime_cfg = atol_plasma_cfg
+    rtol_runtime_cfg = rtol_plasma_cfg
+  else
+    atol_runtime_cfg = atol_thermal_cfg
+    rtol_runtime_cfg = rtol_thermal_cfg
+  end if
+
   ! 保留全程 QTPlasKin 输出；写出频率在这里通过主程序参数传入。
-  call ZDPlasKin_set_config(ATOL = atol_cfg, RTOL = rtol_cfg, QTPLASKIN_SAVE = .true., &
+  call ZDPlasKin_set_config(ATOL = atol_runtime_cfg, RTOL = rtol_runtime_cfg, QTPLASKIN_SAVE = enable_qtplaskin_save_effective, &
        QTPLASKIN_RTOL_IN = qtplaskin_rtol_cfg, QTPLASKIN_RATES_STRIDE_IN = qtplaskin_rates_stride_cfg)
   call ZDPlasKin_reset_reaction_scale()
-  if (enable_fig7_sensitivity .and. fig7_perturb_reaction_index > 0) then
+  if (.not. plasma_enabled) then
+    call apply_pure_thermal_reaction_mask()
+  else if (enable_fig7_sensitivity_effective .and. fig7_perturb_reaction_index > 0) then
     call ZDPlasKin_set_reaction_scale(fig7_perturb_reaction_index, fig7_perturb_scale)
   end if
   allocate(qtplaskin_user_data(4), qtplaskin_user_names(4))
@@ -387,40 +453,56 @@ program test_2reac
   qtplaskin_user_names(4) = 'Pin_Wcm3'
   qtplaskin_user_data(:) = 0.0d0
 
-  select case (electron_init_mode)
-  case (init_fixed)
-    density_ini_elec = ne_init_fixed
-  case (init_from_power)
-    ! 保留旧代码中的功率反推初始化，仅作兼容用途。
-    ! 当前正式算例默认使用固定种子电子。
-    call ZDPlasKin_set_conditions(REDUCED_FREQUENCY = 0.0d0, REDUCED_FIELD = reduced_field_peak_target)
-    call ZDPlasKin_get_conditions(ELEC_MOBILITY_N = mobility_n)
+  if (plasma_enabled) then
+    select case (electron_init_mode)
+    case (init_fixed)
+      if (.not. (ne_init_fixed > 0.0d0)) then
+        write(*, '(A)') 'ERROR: plasma-enabled modes require ne_init_fixed > 0 when electron_init_mode = init_fixed.'
+        write(*, '(A)') 'ERROR: set simulation_mode = case_pure_thermal_catalytic, or provide a positive ne_init_fixed, or switch to init_from_power.'
+        stop 1
+      end if
+      density_ini_elec = ne_init_fixed
+    case (init_from_power)
+      ! 保留旧代码中的功率反推初始化，仅作兼容用途。
+      ! 当前正式算例默认使用固定种子电子。
+      call ZDPlasKin_set_conditions(REDUCED_FREQUENCY = 0.0d0, REDUCED_FIELD = reduced_field_peak_target)
+      call ZDPlasKin_get_conditions(ELEC_MOBILITY_N = mobility_n)
 
-    ! 迁移率单位沿用旧代码换算，但 N 取气相重粒子总数密度（包含离子，不含电子/表面物种）。
-    ! 根据 ZDPlasKin 文档，ELEC_MOBILITY_N 的单位为 cm^-1 V^-1 s^-1。
-    mobility_si = get_mobility_si(mobility_n, gas_neutral_density_now)
+      ! 迁移率单位沿用旧代码换算，但 N 取气相重粒子总数密度（包含离子，不含电子/表面物种）。
+      ! 根据 ZDPlasKin 文档，ELEC_MOBILITY_N 的单位为 cm^-1 V^-1 s^-1。
+      mobility_si = get_mobility_si(mobility_n, gas_neutral_density_now)
 
-    if (.not. (mobility_si > 0.0d0)) then
-      write(*, '(A)') 'ERROR: invalid ELEC_MOBILITY_N while initializing electrons from power.'
+      if (.not. (mobility_si > 0.0d0)) then
+        write(*, '(A)') 'ERROR: invalid ELEC_MOBILITY_N while initializing electrons from power.'
+        stop 1
+      end if
+      electron_field_now = reduced_field_peak_target * gas_neutral_density_now * 1.0d6 * 1.0d-21
+      density_ini_elec = p_deposition / (q_element * mobility_si * electron_field_now**2) * 1.0d-6
+      if (.not. (density_ini_elec > 0.0d0)) then
+        write(*, '(A)') 'ERROR: initial electron density from power is non-positive or undefined.'
+        stop 1
+      end if
+    case default
+      write(*, '(A,I3)') 'ERROR: unsupported electron_init_mode = ', electron_init_mode
       stop 1
-    end if
-    electron_field_now = reduced_field_peak_target * gas_neutral_density_now * 1.0d6 * 1.0d-21
-    density_ini_elec = p_deposition / (q_element * mobility_si * electron_field_now**2) * 1.0d-6
-    if (.not. (density_ini_elec > 0.0d0)) then
-      write(*, '(A)') 'ERROR: initial electron density from power is non-positive or undefined.'
-      stop 1
-    end if
-  case default
-    write(*, '(A,I3)') 'ERROR: unsupported electron_init_mode = ', electron_init_mode
-    stop 1
-  end select
-
-  call ZDPlasKin_set_density('e', density_ini_elec)
-  ne0 = density_ini_elec
+    end select
+    call ZDPlasKin_set_density('e', density_ini_elec)
+    ne0 = density_ini_elec
+    gas_neutral_density_0 = get_gas_heavy_density()
+    call initialize_power_density_peak(gas_neutral_density_0, ne0, sigma0, power_density_peak)
+    call ZDPlasKin_set_conditions(REDUCED_FIELD = reduced_field_afterglow)
+    mobility_n_now = mobility_n
+  else
+    density_ini_elec = 1.0d-15
+    call ZDPlasKin_set_density('e', density_ini_elec)
+    ne0 = density_ini_elec
+    sigma0 = 0.0d0
+    power_density_peak = 0.0d0
+    call ZDPlasKin_set_conditions(REDUCED_FIELD = reduced_field_afterglow)
+    mobility_n_now = 0.0d0
+    last_valid_sigma = 0.0d0
+  end if
   gas_neutral_density_0 = get_gas_heavy_density()
-  call initialize_power_density_peak(gas_neutral_density_0, ne0, sigma0, power_density_peak)
-  call ZDPlasKin_set_conditions(REDUCED_FIELD = reduced_field_afterglow)
-  mobility_n_now = mobility_n
 
   ! 输出文件：
   ! out_fraction.dat  每个脉冲结束时的摘要量
@@ -429,48 +511,57 @@ program test_2reac
   ! out_pulse_debug.dat 脉冲边界/场更新/时间推进的定点诊断
   open(unit = unit_fraction, file = 'out_fraction.dat', status = 'replace')
   open(unit = unit_final, file = 'out_final.dat', status = 'replace')
-  if (enable_diag_output) open(unit = unit_diag, file = 'out_yanzheng.dat', status = 'replace')
-  if (enable_pulse_debug) open(unit = unit_pulse_debug, file = 'out_pulse_debug.dat', status = 'replace')
-  if (enable_periodic_state_check) open(unit = unit_periodic_state, file = 'out_periodic_state.dat', status = 'replace')
-  if (enable_target_window) open(unit = unit_target_summary, file = 'out_target_window_summary.dat', status = 'replace')
-  if (enable_target_window) open(unit = unit_target_window, file = 'out_target_window_pulses.dat', status = 'replace')
-  if (enable_target_window) open(unit = unit_cycle_rop, file = 'out_cycle_rop.dat', status = 'replace')
-  if (enable_fig7_sensitivity) open(unit = unit_fig7_run_summary, file = 'out_fig7_run_summary.dat', status = 'replace')
-  if (enable_fig8_gas_pathways) open(unit = unit_fig8_species_totals, &
+  if (enable_diag_output_effective) open(unit = unit_diag, file = 'out_yanzheng.dat', status = 'replace')
+  if (enable_pulse_debug_effective) open(unit = unit_pulse_debug, file = 'out_pulse_debug.dat', status = 'replace')
+  if (enable_periodic_state_check_effective) open(unit = unit_periodic_state, file = 'out_periodic_state.dat', status = 'replace')
+  if (enable_target_window_effective) open(unit = unit_target_summary, file = 'out_target_window_summary.dat', status = 'replace')
+  if (enable_target_window_effective) open(unit = unit_target_window, file = 'out_target_window_pulses.dat', status = 'replace')
+  if (enable_target_window_effective) open(unit = unit_cycle_rop, file = 'out_cycle_rop.dat', status = 'replace')
+  if (enable_fig7_sensitivity_effective) open(unit = unit_fig7_run_summary, file = 'out_fig7_run_summary.dat', status = 'replace')
+  if (enable_fig8_gas_pathways_effective) open(unit = unit_fig8_species_totals, &
        file = 'out_fig8_pathway_species_totals.dat', status = 'replace')
-  if (enable_fig8_gas_pathways) open(unit = unit_fig8_edges, file = 'out_fig8_pathway_edges.dat', status = 'replace')
+  if (enable_fig8_gas_pathways_effective) open(unit = unit_fig8_edges, file = 'out_fig8_pathway_edges.dat', status = 'replace')
 
   call write_fraction_header(unit_fraction)
   call write_final_header(unit_final)
-  if (enable_diag_output) call write_diag_header(unit_diag)
-  if (enable_pulse_debug) call write_pulse_debug_header(unit_pulse_debug)
-  if (enable_periodic_state_check) call write_periodic_state_header(unit_periodic_state)
-  if (enable_target_window) call write_target_window_summary_header(unit_target_summary)
-  if (enable_target_window) call write_target_window_header(unit_target_window)
-  if (enable_target_window) call write_cycle_rop_header(unit_cycle_rop)
-  if (enable_fig7_sensitivity) call write_fig7_run_summary_header(unit_fig7_run_summary)
-  if (enable_fig8_gas_pathways) call write_fig8_species_totals_header(unit_fig8_species_totals)
-  if (enable_fig8_gas_pathways) call write_fig8_edges_header(unit_fig8_edges)
+  if (enable_diag_output_effective) call write_diag_header(unit_diag)
+  if (enable_pulse_debug_effective) call write_pulse_debug_header(unit_pulse_debug)
+  if (enable_periodic_state_check_effective) call write_periodic_state_header(unit_periodic_state)
+  if (enable_target_window_effective) call write_target_window_summary_header(unit_target_summary)
+  if (enable_target_window_effective) call write_target_window_header(unit_target_window)
+  if (enable_target_window_effective) call write_cycle_rop_header(unit_cycle_rop)
+  if (enable_fig7_sensitivity_effective) call write_fig7_run_summary_header(unit_fig7_run_summary)
+  if (enable_fig8_gas_pathways_effective) call write_fig8_species_totals_header(unit_fig8_species_totals)
+  if (enable_fig8_gas_pathways_effective) call write_fig8_edges_header(unit_fig8_edges)
 
   ! 打印本次算例的关键初始量，便于先核对工况和初始状态是否正确
   write(*, '(A,1PE12.4)') 'N_gas [cm-3] = ', n_gas
+  if (catalyst_enabled .and. fe_species_enabled) then
+    write(*, '(A,1PE12.4)') 'Initial Fe site density [cm-3] = ', fe_site_density0
+  end if
   write(*, '(A,1PE12.4)') 'N_heavy,0 [cm-3] = ', gas_neutral_density_0
   write(*, '(A,1PE12.4)') 'ne_init [cm-3] = ', density_ini_elec
-  write(*, '(A,I1)') 'Pulse-start reseed enabled = ', merge(1, 0, enable_pulse_start_reseed)
+  write(*, '(A,I1)') 'Simulation mode = ', simulation_mode
+  write(*, '(A,I1)') 'Plasma enabled = ', merge(1, 0, plasma_enabled)
+  write(*, '(A,I1)') 'Catalyst enabled = ', merge(1, 0, catalyst_enabled)
+  write(*, '(A,I1)') 'Pulse-start reseed enabled = ', merge(1, 0, enable_pulse_start_reseed_effective)
   write(*, '(A,1PE12.4)') 'Pulse-start reseed trigger [cm-3] = ', ne_reseed_trigger
   write(*, '(A,1PE12.4)') 'Pulse-start reseed value [cm-3] = ', ne_reseed_value
   write(*, '(A,1PE12.4)') 'E/N cap [Td] = ', reduced_field_peak_target
   write(*, '(A,1PE12.4)') 'sigma0 [S/m] = ', sigma0
   write(*, '(A,1PE12.4)') 'Power density peak [W/cm3] = ', power_density_peak
-  write(*, '(A,I1)') 'Target conversion window enabled = ', merge(1, 0, enable_target_window)
-  write(*, '(A,I1)') 'Figure 7 sensitivity enabled = ', merge(1, 0, enable_fig7_sensitivity)
-  write(*, '(A,I1)') 'Figure 8 gas pathways enabled = ', merge(1, 0, enable_fig8_gas_pathways)
+  write(*, '(A,1PE12.4)') 'ATOL runtime = ', atol_runtime_cfg
+  write(*, '(A,1PE12.4)') 'RTOL runtime = ', rtol_runtime_cfg
+  if (.not. plasma_enabled) write(*, '(A,1PE12.4)') 'Thermal timestep [s] = ', dtime_thermal
+  write(*, '(A,I1)') 'Target conversion window enabled = ', merge(1, 0, enable_target_window_effective)
+  write(*, '(A,I1)') 'Figure 7 sensitivity enabled = ', merge(1, 0, enable_fig7_sensitivity_effective)
+  write(*, '(A,I1)') 'Figure 8 gas pathways enabled = ', merge(1, 0, enable_fig8_gas_pathways_effective)
   write(*, '(A,I1)') 'Analysis force full run active = ', merge(1, 0, analysis_full_run_active)
-  if (enable_fig7_sensitivity) then
+  if (enable_fig7_sensitivity_effective) then
     write(*, '(A,I6)') 'Figure 7 perturb reaction index = ', fig7_perturb_reaction_index
     write(*, '(A,1PE12.4)') 'Figure 7 perturb scale = ', fig7_perturb_scale
   end if
-  if (enable_fig8_gas_pathways) write(*, '(A,A)') 'Figure 8 target species = ', trim(fig8_target_species)
+  if (enable_fig8_gas_pathways_effective) write(*, '(A,A)') 'Figure 8 target species = ', trim(fig8_target_species)
   write(*, '(A,1PE12.4)') 'Target conversion [pct] = ', target_conversion_pct
   write(*, '(A,1PE12.4)') 'Target conversion window [pct] = ', target_conversion_window_pct
   write(*, '(A,I6)') 'Analysis pulses before target = ', analysis_pulses_before
@@ -499,6 +590,9 @@ program test_2reac
   last_applied_phase = -1
   last_applied_segment = -1
   completed_pulses = 0
+  periodic_state_reached = .false.
+  periodic_max_rel_change = -1.0d0
+  target_stop_requested = .false.
   reaction_rates_now(:) = 0.0d0
   source_matrix_now(:,:) = 0.0d0
   fullrun_integrated_reaction_rates(:) = 0.0d0
@@ -520,79 +614,81 @@ program test_2reac
     p_dtcj_old = 0.0d0
     p_dtcj_now = 0.0d0
     pulse_start_reseed_done = .false.
-    if (enable_target_window) call reset_stat_accum_quietly()
+    if (enable_target_window_effective) call reset_stat_accum_quietly()
 
     do while (time < time_end - tolerance)
       ! 先根据当前周期内时间，判断当前处在三角脉冲的哪一段，
       ! 并得到“输入功率密度”而不是“诊断功率密度”。
       t_local = max(time - t_cycle_start, 0.0d0)
-      call get_waveform_state(t_local, phase_code, segment_code, power_density_target, next_transition_local)
+      if (plasma_enabled) then
+        call get_waveform_state(t_local, phase_code, segment_code, power_density_target, next_transition_local)
 
-      ! 只在每个脉冲刚进入放电段时检查一次电子种子。
-      ! 若余晖把 e 衰减到触发阈值以下，就在脉冲开始前补到设定的预电离水平；
-      ! 其余时间不持续干预 e 的自然演化。
-      if (enable_pulse_start_reseed .and. phase_code == state_discharge .and. .not. pulse_start_reseed_done) then
-        call ZDPlasKin_get_density('e', ne)
-        if (ne < ne_reseed_trigger) then
-          call ZDPlasKin_set_density('e', ne_reseed_value)
-          ne = ne_reseed_value
+        ! 只在每个脉冲刚进入放电段时检查一次电子种子。
+        ! 若余晖把 e 衰减到触发阈值以下，就在脉冲开始前补到设定的预电离水平；
+        ! 其余时间不持续干预 e 的自然演化。
+        if (enable_pulse_start_reseed_effective .and. phase_code == state_discharge .and. &
+            .not. pulse_start_reseed_done) then
+          call ZDPlasKin_get_density('e', ne)
+          if (ne < ne_reseed_trigger) then
+            call ZDPlasKin_set_density('e', ne_reseed_value)
+            ne = ne_reseed_value
+          end if
+          pulse_start_reseed_done = .true.
         end if
-        pulse_start_reseed_done = .true.
-      end if
 
-      ! 按当前相位和下一个分段切换位置选择时间步
-      dtimeh = get_step_size(phase_code, t_local, next_transition_local, time_end - time)
-      if (dtimeh <= 0.0d0) exit
+        ! 按当前相位和下一个分段切换位置选择时间步
+        dtimeh = get_step_size(phase_code, t_local, next_transition_local, time_end - time)
+        if (dtimeh <= 0.0d0) exit
 
-      ! 用当前等离子体状态估算 sigma，再按论文公式由 p(t) 反算 E/N。
-      ! 这里的 sigma 是“状态量”，power_density_target 才是“驱动量”；
-      ! 后续若要保持和论文放电公式一致，应优先改输入功率或背景数密度定义，
-      ! 不要把 sigma 直接写成经验常数。
-      gas_neutral_density_now = get_gas_heavy_density()
-      call ZDPlasKin_get_density('e', ne)
+        ! 用当前等离子体状态估算 sigma，再按论文公式由 p(t) 反算 E/N。
+        ! 这里的 sigma 是“状态量”，power_density_target 才是“驱动量”；
+        ! 后续若要保持和论文放电公式一致，应优先改输入功率或背景数密度定义，
+        ! 不要把 sigma 直接写成经验常数。
+        gas_neutral_density_now = get_gas_heavy_density()
+        call ZDPlasKin_get_density('e', ne)
 
-      ! 避免在每个时间步额外调用 ZDPlasKin_get_conditions，
-      ! 直接复用上一步求解后缓存下来的电子迁移率，减少对 BOLSIG DLL 的高频触发。
-      if (step_count == 0) then
-        mobility_n_now = mobility_n
-      else
-        mobility_n_now = ZDPlasKin_cfg(5)
-      end if
+        ! 避免在每个时间步额外调用 ZDPlasKin_get_conditions，
+        ! 直接复用上一步求解后缓存下来的电子迁移率，减少对 BOLSIG DLL 的高频触发。
+        if (step_count == 0) then
+          mobility_n_now = mobility_n
+        else
+          mobility_n_now = ZDPlasKin_cfg(5)
+        end if
 
-      mobility_si = get_mobility_si(mobility_n_now, gas_neutral_density_now)
-      if (.not. (mobility_si >= 0.0d0)) mobility_si = 0.0d0
-      sigma_now = q_element * (ne * 1.0d6) * mobility_si
-      if (.not. (sigma_now >= 0.0d0)) sigma_now = 0.0d0
+        mobility_si = get_mobility_si(mobility_n_now, gas_neutral_density_now)
+        if (.not. (mobility_si >= 0.0d0)) mobility_si = 0.0d0
+        sigma_now = q_element * (ne * 1.0d6) * mobility_si
+        if (.not. (sigma_now >= 0.0d0)) sigma_now = 0.0d0
         ! 只在放电期更新“最近一次有效电导率”。
         ! 如果在长余晖中继续更新，last_valid_sigma 会被电子密度衰减到接近 0 的值污染，
         ! 导致下一脉冲刚起步时按 p = sigma * E^2 反算出异常巨大的 E/N。
         if (phase_code == state_discharge .and. power_density_target > power_density_floor .and. &
             sigma_now > sigma_floor) last_valid_sigma = sigma_now
 
-      ! afterglow 的输入功率密度默认为 0，求解器也显式使用 0 Td。
-      ! reduced_field_floor 只用于放电段低导电率时的数值保护，不再用于余晖。
+        ! afterglow 的输入功率密度默认为 0，求解器也显式使用 0 Td。
+        ! reduced_field_floor 只用于放电段低导电率时的数值保护，不再用于余晖。
         sigma_for_field = sigma_now
         if (sigma_for_field <= sigma_floor) sigma_for_field = max(last_valid_sigma, sigma0)
 
-      ! 余晖末端和下一脉冲起点都可能处在极低场，导致当前步读取到的 sigma_now 无效。
-      ! 这时用上一轮有效电导率作为重燃预测值，避免把后续脉冲永久锁死在 E/N floor。
-      if (power_density_target <= power_density_floor) then
-        reduced_field_target = reduced_field_afterglow
-      else if (sigma_for_field <= sigma_floor .or. gas_neutral_density_now <= neutral_density_floor) then
-        reduced_field_target = reduced_field_floor
-      else
-        electron_field_now = sqrt((power_density_target * 1.0d6) / sigma_for_field)
-        reduced_field_target = electron_field_now / (gas_neutral_density_now * 1.0d6) / 1.0d-21
-        if (.not. (reduced_field_target > 0.0d0)) reduced_field_target = reduced_field_floor
-        ! 固定输入功率在低导电率极限下可能反算出异常高的 E/N；
-        ! 这里把 E/N 限制在设定上限内，避免把 BOLSIG 推到非物理/不稳定区间。
-        reduced_field_target = min(reduced_field_target, reduced_field_peak_target)
-      end if
+        ! 余晖末端和下一脉冲起点都可能处在极低场，导致当前步读取到的 sigma_now 无效。
+        ! 这时用上一轮有效电导率作为重燃预测值，避免把后续脉冲永久锁死在 E/N floor。
+        if (power_density_target <= power_density_floor) then
+          reduced_field_target = reduced_field_afterglow
+        else if (sigma_for_field <= sigma_floor .or. gas_neutral_density_now <= neutral_density_floor) then
+          reduced_field_target = reduced_field_floor
+        else
+          electron_field_now = sqrt((power_density_target * 1.0d6) / sigma_for_field)
+          reduced_field_target = electron_field_now / (gas_neutral_density_now * 1.0d6) / 1.0d-21
+          if (.not. (reduced_field_target > 0.0d0)) reduced_field_target = reduced_field_floor
+          ! 固定输入功率在低导电率极限下可能反算出异常高的 E/N；
+          ! 这里把 E/N 限制在设定上限内，避免把 BOLSIG 推到非物理/不稳定区间。
+          reduced_field_target = min(reduced_field_target, reduced_field_peak_target)
+        end if
 
         field_update_needed = should_update_reduced_field(reduced_field_target, phase_code, segment_code)
         trace_debug_step = should_trace_debug(i, t_local) .or. field_update_needed
 
-        if (enable_pulse_debug .and. trace_debug_step) then
+        if (enable_pulse_debug_effective .and. trace_debug_step) then
           call write_pulse_debug_row(unit_pulse_debug, 'PRE_SET', i, step_count, time, t_local, phase_code, &
                segment_code, power_density_target, ne, gas_neutral_density_now, mobility_n_now, sigma_now, &
                sigma_for_field, last_valid_sigma, reduced_field_target, last_applied_field, ZDPlasKin_cfg(3), dtimeh, &
@@ -606,7 +702,7 @@ program test_2reac
           reduced_field_now = last_applied_field
         end if
 
-        if (enable_pulse_debug .and. trace_debug_step) then
+        if (enable_pulse_debug_effective .and. trace_debug_step) then
           call write_pulse_debug_row(unit_pulse_debug, 'POST_SET', i, step_count, time, t_local, phase_code, &
                segment_code, power_density_target, ne, gas_neutral_density_now, mobility_n_now, sigma_now, &
                sigma_for_field, last_valid_sigma, reduced_field_now, last_applied_field, ZDPlasKin_cfg(3), dtimeh, &
@@ -628,44 +724,62 @@ program test_2reac
         electron_field_now = reduced_field_now * gas_neutral_density_now * 1.0d6 * 1.0d-21
         p_dtcj_now = sigma_now * electron_field_phys_now**2 * 1.0d-6
 
-      ! 把当前相位、累计能量、电场和输入功率密度传给 QTPlasKin 输出
-       qtplaskin_user_data(1) = dble(phase_code)
+        ! 把当前相位、累计能量、电场和输入功率密度传给 QTPlasKin 输出
+        qtplaskin_user_data(1) = dble(phase_code)
         qtplaskin_user_data(2) = ec
         qtplaskin_user_data(3) = electron_field_phys_now
         qtplaskin_user_data(4) = power_density_target
 
-        if (enable_pulse_debug .and. trace_debug_step) then
+        if (enable_pulse_debug_effective .and. trace_debug_step) then
           call write_pulse_debug_row(unit_pulse_debug, 'PRE_TSTEP', i, step_count, time, t_local, phase_code, &
                segment_code, power_density_target, ne, gas_neutral_density_now, mobility_n_now, sigma_now, &
                sigma_for_field, last_valid_sigma, reduced_field_now, last_applied_field, ZDPlasKin_cfg(3), dtimeh, &
                field_update_needed)
         end if
+      else
+        phase_code = state_afterglow
+        segment_code = segment_afterglow
+        power_density_target = 0.0d0
+        next_transition_local = period
+        dtimeh = get_step_size(phase_code, t_local, next_transition_local, time_end - time)
+        if (dtimeh <= 0.0d0) exit
+        reduced_field_target = reduced_field_afterglow
+        reduced_field_now = reduced_field_afterglow
+        reduced_field_phys_now = 0.0d0
+        electron_field_now = 0.0d0
+        electron_field_phys_now = 0.0d0
+        p_dtcj_now = 0.0d0
+        field_update_needed = .false.
+        trace_debug_step = .false.
+        qtplaskin_user_data(:) = 0.0d0
+      end if
 
-        ! 推进一个时间步，时间由主程序显式累加
-        call ZDPlasKin_timestep(time, dtimeh)
-        time = time + dtimeh
+      ! 推进一个时间步，时间由主程序显式累加
+      call ZDPlasKin_timestep(time, dtimeh)
+      time = time + dtimeh
 
-        ! 壁损失 / 输运外部项（不进入 SOURCE_TERMS_MATRIX）
-        if (enable_charge_wall_losses)        call apply_charge_wall_losses(dtimeh)
-        if (enable_neutral_wall_losses)       call apply_neutral_wall_losses(dtimeh)
-        if (enable_residence_time_relaxation) call apply_residence_time_relaxation(dtimeh)
+      ! 壁损失 / 输运外部项（不进入 SOURCE_TERMS_MATRIX）
+      if (enable_charge_wall_losses .and. plasma_enabled) call apply_charge_wall_losses(dtimeh)
+      if (enable_neutral_wall_losses)       call apply_neutral_wall_losses(dtimeh)
+      if (enable_residence_time_relaxation) call apply_residence_time_relaxation(dtimeh)
 
-        if (enable_fig8_gas_pathways) call accumulate_full_run_pathway(dtimeh)
+      if (enable_fig8_gas_pathways_effective) call accumulate_full_run_pathway(dtimeh)
 
-      ! 功率密度公式对应论文式 (2)：dP/dV = J*E = sigma*E^2。
-      ! 这里的 p_dtcj_now 是由当前状态和实际施加场反算得到的诊断量，不是脉冲驱动输入。
-      e_dtcj = (p_dtcj_old + p_dtcj_now) * dtimeh * 0.5d0 * 1.0d3
-      ec = ec + e_dtcj
-      p_dtcj_old = p_dtcj_now
+      if (plasma_enabled) then
+        ! 功率密度公式对应论文式 (2)：dP/dV = J*E = sigma*E^2。
+        ! 这里的 p_dtcj_now 是由当前状态和实际施加场反算得到的诊断量，不是脉冲驱动输入。
+        e_dtcj = (p_dtcj_old + p_dtcj_now) * dtimeh * 0.5d0 * 1.0d3
+        ec = ec + e_dtcj
+        p_dtcj_old = p_dtcj_now
 
-      ! 直接复用当前时间步后的电子温度，避免为了打印再额外查询一次输运量
-      electron_temperature_now = ZDPlasKin_cfg(4)
-      qtplaskin_user_data(1) = dble(phase_code)
+        ! 直接复用当前时间步后的电子温度，避免为了打印再额外查询一次输运量
+        electron_temperature_now = ZDPlasKin_cfg(4)
+        qtplaskin_user_data(1) = dble(phase_code)
         qtplaskin_user_data(2) = ec
         qtplaskin_user_data(3) = electron_field_phys_now
         qtplaskin_user_data(4) = power_density_target
 
-        if (enable_pulse_debug .and. trace_debug_step) then
+        if (enable_pulse_debug_effective .and. trace_debug_step) then
           call write_pulse_debug_row(unit_pulse_debug, 'POST_TSTEP', i, step_count, time, t_local, phase_code, &
                segment_code, power_density_target, ne, gas_neutral_density_now, mobility_n_now, sigma_now, &
                sigma_for_field, last_valid_sigma, reduced_field_now, last_applied_field, ZDPlasKin_cfg(3), dtimeh, &
@@ -674,16 +788,21 @@ program test_2reac
 
         ! 逐步写出诊断量，便于检查输入功率、波形、相位切换和输运响应。
         ! 若 out_yanzheng.dat 过大，优先保持 enable_diag_output = .false.。
-        if (enable_diag_output) then
+        if (enable_diag_output_effective) then
           call write_diag_row(unit_diag, time, phase_code, power_density_target, reduced_field_phys_now, &
              electron_field_phys_now, electron_temperature_now, p_dtcj_now, ec, dtimeh)
+        end if
+      else
+        electron_temperature_now = 0.0d0
+        p_dtcj_old = 0.0d0
+        ec = 0.0d0
       end if
       step_count = step_count + 1
       ! 控制台进度打印频率。
       ! 想让终端更安静或更密集，改这里的 100。
       if (mod(step_count, 100) == 0) then
         pulse_time_ns = max(time - t_cycle_start, 0.0d0) * 1.0d9
-        write(*, '(1X,A,I6,A,1PE14.7,A,F12.3,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,I1)') &
+        write(*, '(1X,A,I6,A,1PE14.7,A,0PF12.3,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,1PE12.5,A,I1)') &
              'pulse=', i, ' t=', time, ' t_local[ns]=', pulse_time_ns, ' NH3=', density(inh3), ' H2=', density(ih2), &
              ' e=', density(ie), ' X_NH3[%]=', get_nh3_conversion(), ' E/N=', reduced_field_phys_now, &
              ' Pin=', power_density_target, ' Te[K]=', electron_temperature_now, ' phase=', phase_code
@@ -696,12 +815,18 @@ program test_2reac
     gas_neutral_density_now = get_gas_heavy_density()
     reduced_field_now = reduced_field_afterglow
     reduced_field_phys_now = 0.0d0
-    electron_field_now = reduced_field_now * gas_neutral_density_now * 1.0d6 * 1.0d-21
+    if (plasma_enabled) then
+      electron_field_now = reduced_field_now * gas_neutral_density_now * 1.0d6 * 1.0d-21
+    else
+      electron_field_now = 0.0d0
+      power_density_target = 0.0d0
+      electron_temperature_now = 0.0d0
+    end if
     electron_field_phys_now = 0.0d0
     pulse_duration_now = max(time - t_cycle_start, 0.0d0)
     call write_fraction_row(unit_fraction, time, reduced_field_phys_now, phase_code, electron_field_phys_now, electron_temperature_now)
-    call evaluate_periodic_state(i, time, ec, periodic_state_reached, periodic_max_rel_change)
-    if (enable_target_window) then
+    if (enable_periodic_state_check_effective) call evaluate_periodic_state(i, time, ec, periodic_state_reached, periodic_max_rel_change)
+    if (enable_target_window_effective) then
       call ZDPlasKin_get_rates(MEAN_REACTION_RATES = pulse_mean_reaction_rates, &
            MEAN_SOURCE_TERMS_MATRIX = pulse_mean_source_matrix)
       call update_target_window_capture(i, time, reduced_field_phys_now, phase_code, electron_field_phys_now, &
@@ -714,7 +839,7 @@ program test_2reac
     if (target_stop_requested) then
       exit pulse_loop
     end if
-    if (periodic_state_reached .and. stop_at_periodic_state) then
+    if (periodic_state_reached .and. stop_at_periodic_state .and. enable_periodic_state_check_effective) then
       write(*, '(A,I6,A,1PE12.4,A,I3,A,1PE12.4)') 'Periodic pulse-state reached at pulse ', i, &
            ' time [s]=', time, ' hits=', periodic_hit_count, ' max_rel=', periodic_max_rel_change
       exit pulse_loop
@@ -726,29 +851,29 @@ program test_2reac
     end if
   end do pulse_loop
 
-  if (enable_periodic_state_check) then
+  if (enable_periodic_state_check_effective) then
     write(*, '(A,I6,A,I1,A,I3)') 'Periodic-state summary: completed_pulses=', completed_pulses, &
          ' reached=', merge(1, 0, periodic_state_reached), ' hits=', periodic_hit_count
   end if
 
-  if (enable_target_window) call finalize_target_window_summary()
-  if (enable_fig7_sensitivity) call write_fig7_run_summary(unit_fig7_run_summary)
-  if (enable_fig8_gas_pathways) call write_fig8_outputs()
+  if (enable_target_window_effective) call finalize_target_window_summary()
+  if (enable_fig7_sensitivity_effective) call write_fig7_run_summary(unit_fig7_run_summary)
+  if (enable_fig8_gas_pathways_effective) call write_fig8_outputs()
 
   ! 算例结束后再写一份完整终态，便于保存最终密度分布
   call write_final_row(unit_final, time, reduced_field_phys_now)
 
   close(unit_fraction)
   close(unit_final)
-  if (enable_diag_output) close(unit_diag)
-  if (enable_pulse_debug) close(unit_pulse_debug)
-  if (enable_periodic_state_check) close(unit_periodic_state)
-  if (enable_target_window) close(unit_target_summary)
-  if (enable_target_window) close(unit_target_window)
-  if (enable_target_window) close(unit_cycle_rop)
-  if (enable_fig7_sensitivity) close(unit_fig7_run_summary)
-  if (enable_fig8_gas_pathways) close(unit_fig8_species_totals)
-  if (enable_fig8_gas_pathways) close(unit_fig8_edges)
+  if (enable_diag_output_effective) close(unit_diag)
+  if (enable_pulse_debug_effective) close(unit_pulse_debug)
+  if (enable_periodic_state_check_effective) close(unit_periodic_state)
+  if (enable_target_window_effective) close(unit_target_summary)
+  if (enable_target_window_effective) close(unit_target_window)
+  if (enable_target_window_effective) close(unit_cycle_rop)
+  if (enable_fig7_sensitivity_effective) close(unit_fig7_run_summary)
+  if (enable_fig8_gas_pathways_effective) close(unit_fig8_species_totals)
+  if (enable_fig8_gas_pathways_effective) close(unit_fig8_edges)
 
 contains
 
@@ -760,7 +885,7 @@ contains
     ! 检查进料定义是否合理：
     ! 一方面要求气相进料 x_nh3 + x_h2 + x_n2 在容差内等于 1，
     ! 另一方面要求各组分都不能为负。
-    ! x_fe 仅在当前机理包含 FE 位点/表面态时用于初始化，不并入气相进料解释。
+    ! 初始 Fe 位点数密度由 fe_site_density0 单独控制，不并入气相进料解释。
     double precision :: feed_sum
 
     feed_sum = x_nh3 + x_h2 + x_n2
@@ -768,28 +893,48 @@ contains
       write(*, '(A,1PE12.4)') 'ERROR: x_NH3 + x_H2 + x_N2 must equal 1. Current sum = ', feed_sum
       stop 1
     end if
-    if (x_nh3 < 0.0d0 .or. x_h2 < 0.0d0 .or. x_n2 < 0.0d0 .or. x_fe < 0.0d0) then
-      write(*, '(A)') 'ERROR: negative feed fraction is not allowed.'
+    if (x_nh3 < 0.0d0 .or. x_h2 < 0.0d0 .or. x_n2 < 0.0d0) then
+      write(*, '(A)') 'ERROR: negative gas feed fraction is not allowed.'
+      stop 1
+    end if
+    if (fe_site_density0 < 0.0d0) then
+      write(*, '(A)') 'ERROR: fe_site_density0 must be non-negative.'
       stop 1
     end if
   end subroutine validate_feed_definition
 
-  subroutine configure_catalyst_mode()
-    ! 这里是主程序里一键切换“纯放电 / 放电催化”的唯一入口。
-    ! 以后做控制组/实验组对比时，只改 catalyst_mode，不需要逐条改机理反应式。
-    select case (catalyst_mode)
+  subroutine configure_simulation_mode()
+    ! 这里是主程序里一键切换三模式的唯一入口。
+    ! 只在这一处决定 plasma_enabled / catalyst_enabled，再由主循环和初始化分支消费。
+    ! 同时在这里把机理开关写入 COMMON：
+    ! - cat_switch            控制所有 Fe 表面反应总开关
+    ! - plasma_surface_switch 只控制 plasma-assisted Fe 表面反应
+    ! 若以后你新增第 4 种模式，也应只在这里补映射，不要在主循环里到处写条件分支。
+    select case (simulation_mode)
     case (case_pure_discharge)
       cat_switch = 0.0d0
-      write(*, '(A)') 'Catalyst switch: pure discharge mode (cat_switch = 0.0d0)'
+      plasma_surface_switch = 0.0d0
+      plasma_enabled = .true.
+      catalyst_enabled = .false.
+      write(*, '(A)') 'Simulation mode: pure discharge (cat_switch = 0.0d0, plasma_surface_switch = 0.0d0)'
     case (case_plasma_catalytic)
       cat_switch = 1.0d0
-      write(*, '(A)') 'Catalyst switch: plasma catalytic mode (cat_switch = 1.0d0)'
+      plasma_surface_switch = 1.0d0
+      plasma_enabled = .true.
+      catalyst_enabled = .true.
+      write(*, '(A)') 'Simulation mode: plasma catalytic (cat_switch = 1.0d0, plasma_surface_switch = 1.0d0)'
+    case (case_pure_thermal_catalytic)
+      cat_switch = 1.0d0
+      plasma_surface_switch = 0.0d0
+      plasma_enabled = .false.
+      catalyst_enabled = .true.
+      write(*, '(A)') 'Simulation mode: pure thermal catalytic (cat_switch = 1.0d0, plasma_surface_switch = 0.0d0)'
     case default
-      write(*, '(A,I6)') 'ERROR: unsupported catalyst_mode = ', catalyst_mode
-      write(*, '(A)') 'ERROR: use case_pure_discharge or case_plasma_catalytic.'
+      write(*, '(A,I6)') 'ERROR: unsupported simulation_mode = ', simulation_mode
+      write(*, '(A)') 'ERROR: use case_pure_discharge, case_plasma_catalytic, or case_pure_thermal_catalytic.'
       stop 1
     end select
-  end subroutine configure_catalyst_mode
+  end subroutine configure_simulation_mode
 
   subroutine initialize_optional_species()
     ! 初始化可选输出物种：
@@ -1077,7 +1222,7 @@ contains
     integer :: expected_count, center_slot
 
     stop_now = .false.
-    if (.not. enable_target_window) return
+    if (.not. enable_target_window_effective) return
     if (phase_value /= state_afterglow) return
 
     call build_selected_mean_source(mean_source_matrix_value, selected_mean_source)
@@ -1129,19 +1274,33 @@ contains
     end if
   end subroutine update_target_window_capture
 
-  subroutine require_species_index(target_name, species_index, species_role)
-    character(*), intent(in) :: target_name, species_role
-    integer,      intent(out) :: species_index
-    logical :: found
+  subroutine initialize_surface_proxy_species()
+    ! N(S)/H(S)/NH(S)/NH2(S) 作为一个“要么全有、要么全无”的集合处理，
+    ! 这样驱动能兼容旧的 (S) 代理机理和新的显式 Fe 表面机理。
+    logical :: proxy_present(4)
+    integer :: proxy_count
 
-    call find_optional_species(target_name, species_index, found)
-    if (.not. found) then
-      write(*, '(A,A,A,A)') 'ERROR: required ', trim(species_role), ' <', &
-           trim(target_name), '> is missing from the current mechanism.'
-      write(*, '(A)') 'ERROR: this paper-aligned driver expects the (S) surface proxy species to be present.'
+    call find_optional_species('N(S)', ins, proxy_present(1))
+    call find_optional_species('H(S)', ihs, proxy_present(2))
+    call find_optional_species('NH(S)', inhs, proxy_present(3))
+    call find_optional_species('NH2(S)', inh2s, proxy_present(4))
+
+    proxy_count = count(proxy_present)
+    if (proxy_count == 0) then
+      surface_proxy_enabled = .false.
+      write(*, '(A)') 'Surface proxy species (S) not found; continuing without (S) state tracking.'
+      return
+    end if
+
+    if (proxy_count /= size(proxy_present)) then
+      write(*, '(A)') 'ERROR: (S) surface proxy species set is incomplete in the current mechanism.'
+      write(*, '(A)') 'ERROR: expected N(S), H(S), NH(S), and NH2(S) to be either all present or all absent.'
       stop 1
     end if
-  end subroutine require_species_index
+
+    surface_proxy_enabled = .true.
+    write(*, '(A)') 'Surface proxy species (S) detected and tracked.'
+  end subroutine initialize_surface_proxy_species
 
   subroutine initialize_fe_species()
     ! FE/NFE/HFE/NHFE/NH2FE 被当作一个“要么全有、要么全无”的集合处理。
@@ -1232,6 +1391,67 @@ contains
       end select
     end do
   end subroutine build_gas_heavy_mask
+
+  subroutine build_pure_thermal_species_mask()
+    ! 纯热催化模式下，只保留当前机理里的：
+    ! 1. 基态中性气相物种 N / N2 / H / H2 / NH / NH2 / NH3
+    ! 2. 显式 Fe 表面态 NH3FE / NH2FE / NHFE / NFE / HFE / FE
+    ! 旧版 (S) 代理物种、所有电子、离子、振动态、电子激发态/亚稳态一律禁用。
+    integer :: k
+    character(species_length) :: species_name_norm
+
+    if (allocated(is_pure_thermal_species_allowed)) deallocate(is_pure_thermal_species_allowed)
+    allocate(is_pure_thermal_species_allowed(species_max))
+
+    do k = 1, species_max
+      species_name_norm = normalize_name(species_name(k))
+      is_pure_thermal_species_allowed(k) = .false.
+
+      select case (trim(species_name_norm))
+      case ('N', 'N2', 'H', 'H2', 'NH', 'NH2', 'NH3', 'NH3FE', 'NH2FE', 'NHFE', 'NFE', 'HFE', 'FE')
+        is_pure_thermal_species_allowed(k) = .true.
+      end select
+    end do
+  end subroutine build_pure_thermal_species_mask
+
+  subroutine apply_pure_thermal_reaction_mask()
+    ! 用反应源矩阵识别“哪些反应涉及非纯热物种”，
+    ! 然后在纯热模式下把这些反应的 scale 设为 0。
+    ! 这样 e / ion / 激发态是在“根源上不参与反应”，
+    ! 而不是反应后再把它们的密度清零。
+    double precision :: unit_reaction_rates(reactions_max)
+    double precision :: reaction_source_template(species_max, reactions_max)
+    integer :: reaction_idx, species_idx, disabled_count
+    logical :: disable_reaction
+
+    unit_reaction_rates(:) = 1.0d0
+    call ZDPlasKin_reac_source_matrix(unit_reaction_rates, reaction_source_template)
+
+    disabled_count = 0
+    do reaction_idx = 1, reactions_max
+      disable_reaction = .false.
+
+      ! 纯热模式下所有 BOLSIG 电子碰撞过程一律关闭。
+      if (index(adjustl(reaction_sign(reaction_idx)), 'bolsig:') == 1) then
+        disable_reaction = .true.
+      else
+        do species_idx = 1, species_max
+          if (abs(reaction_source_template(species_idx, reaction_idx)) <= 0.0d0) cycle
+          if (.not. is_pure_thermal_species_allowed(species_idx)) then
+            disable_reaction = .true.
+            exit
+          end if
+        end do
+      end if
+
+      if (disable_reaction) then
+        call ZDPlasKin_set_reaction_scale(reaction_idx, 0.0d0)
+        disabled_count = disabled_count + 1
+      end if
+    end do
+
+    write(*, '(A,I6,A,I6)') 'Pure thermal reaction mask disabled ', disabled_count, ' / ', reactions_max
+  end subroutine apply_pure_thermal_reaction_mask
 
   double precision function get_gas_heavy_density()
     ! 累加气相重粒子（中性粒子 + 正/负离子）的数密度，作为 E/N 换算中的背景数密度
@@ -1363,7 +1583,9 @@ contains
     integer, intent(in) :: phase_value
     double precision, intent(in) :: t_local_value, next_transition_value, remaining_time_value
 
-    if (phase_value == state_discharge) then
+    if (.not. plasma_enabled) then
+      get_step_size = dtime_thermal
+    else if (phase_value == state_discharge) then
       get_step_size = dtime_on
     else
       get_step_size = dtime_off
@@ -1410,7 +1632,7 @@ contains
 
     reached_state = .false.
     max_rel_change = -1.0d0
-    if (.not. enable_periodic_state_check) return
+    if (.not. enable_periodic_state_check_effective) return
 
     call collect_periodic_state_metrics(pulse_energy_value, periodic_metric_value)
     periodic_metric_rel(:) = -1.0d0
@@ -1458,7 +1680,7 @@ contains
     integer, intent(in) :: pulse_index
     double precision, intent(in) :: t_local_value
 
-    should_trace_debug = enable_pulse_debug .and. pulse_index <= debug_pulse_limit .and. &
+    should_trace_debug = enable_pulse_debug_effective .and. pulse_index <= debug_pulse_limit .and. &
          t_local_value <= debug_tlocal_limit
   end function should_trace_debug
 
@@ -1480,10 +1702,12 @@ contains
     write(iunit, '(1X,A)', advance = 'no') 'NH2'
     write(iunit, '(1X,A)', advance = 'no') 'N2(A3)'
     write(iunit, '(1X,A)', advance = 'no') 'pulse_end_Te_K'
-    write(iunit, '(1X,A)', advance = 'no') 'N(S)'
-    write(iunit, '(1X,A)', advance = 'no') 'H(S)'
-    write(iunit, '(1X,A)', advance = 'no') 'NH(S)'
-    write(iunit, '(1X,A)', advance = 'no') 'NH2(S)'
+    if (surface_proxy_enabled) then
+      write(iunit, '(1X,A)', advance = 'no') 'N(S)'
+      write(iunit, '(1X,A)', advance = 'no') 'H(S)'
+      write(iunit, '(1X,A)', advance = 'no') 'NH(S)'
+      write(iunit, '(1X,A)', advance = 'no') 'NH2(S)'
+    end if
     if (fe_species_enabled) then
       write(iunit, '(1X,A)', advance = 'no') 'FE'
       write(iunit, '(1X,A)', advance = 'no') 'NFE'
@@ -1511,10 +1735,12 @@ contains
     write(iunit, '(1X,A)', advance = 'no') 'E_over_N_Td'
     write(iunit, '(1X,A)', advance = 'no') 'E_field_Vpm'
     write(iunit, '(1X,A)', advance = 'no') 'Te_K'
-    write(iunit, '(1X,A)', advance = 'no') 'N(S)'
-    write(iunit, '(1X,A)', advance = 'no') 'H(S)'
-    write(iunit, '(1X,A)', advance = 'no') 'NH(S)'
-    write(iunit, '(1X,A)', advance = 'no') 'NH2(S)'
+    if (surface_proxy_enabled) then
+      write(iunit, '(1X,A)', advance = 'no') 'N(S)'
+      write(iunit, '(1X,A)', advance = 'no') 'H(S)'
+      write(iunit, '(1X,A)', advance = 'no') 'NH(S)'
+      write(iunit, '(1X,A)', advance = 'no') 'NH2(S)'
+    end if
     write(iunit, '(1X,A)', advance = 'no') 'joule_power_Wpcm3'
     write(iunit, '(1X,A)', advance = 'no') 'EC_mJpcm3'
     write(iunit, '(1X,A)') 'dtime_s'
@@ -1694,7 +1920,7 @@ contains
   subroutine accumulate_full_run_pathway(dt_value)
     double precision, intent(in) :: dt_value
 
-    if (.not. enable_fig8_gas_pathways) return
+    if (.not. enable_fig8_gas_pathways_effective) return
     if (dt_value <= 0.0d0) return
 
     call ZDPlasKin_get_rates(REACTION_RATES = reaction_rates_now, SOURCE_TERMS_MATRIX = source_matrix_now)
@@ -1824,10 +2050,12 @@ contains
     write(iunit, '(1X,1PE16.8)', advance = 'no') density(inh2)
     write(iunit, '(1X,1PE16.8)', advance = 'no') density(in2a3)
     write(iunit, '(1X,1PE16.8)', advance = 'no') te_value
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(ins)
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(ihs)
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(inhs)
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(inh2s)
+    if (surface_proxy_enabled) then
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(ins)
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(ihs)
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(inhs)
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(inh2s)
+    end if
     if (fe_species_enabled) then
       write(iunit, '(1X,1PE16.8)', advance = 'no') density(ife)
       write(iunit, '(1X,1PE16.8)', advance = 'no') density(infe)
@@ -1861,10 +2089,12 @@ contains
     write(iunit, '(1X,1PE16.8)', advance = 'no') reduced_field_value
     write(iunit, '(1X,1PE16.8)', advance = 'no') field_value
     write(iunit, '(1X,1PE16.8)', advance = 'no') te_value
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(ins)
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(ihs)
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(inhs)
-    write(iunit, '(1X,1PE16.8)', advance = 'no') density(inh2s)
+    if (surface_proxy_enabled) then
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(ins)
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(ihs)
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(inhs)
+      write(iunit, '(1X,1PE16.8)', advance = 'no') density(inh2s)
+    end if
     write(iunit, '(1X,1PE16.8)', advance = 'no') joule_power_value
     write(iunit, '(1X,1PE16.8)', advance = 'no') ec_value
     write(iunit, '(1X,1PE16.8)') dtime_value
@@ -1994,7 +2224,7 @@ contains
     integer :: center_slot
     double precision :: center_time_value, center_conversion_value
 
-    if (.not. enable_target_window) return
+    if (.not. enable_target_window_effective) return
     if (target_summary_written) return
 
     call evaluate_representative_pulse(rep_valid, rep_rel_e, rep_rel_n2a3, rep_rel_ec, rep_rel_delta_nh3)

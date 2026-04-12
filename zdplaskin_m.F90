@@ -12,11 +12,11 @@
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
-! Sat Apr 11 23:59:26 2026
+! Sun Apr 12 23:07:53 2026
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
-! ELEMENTS: E N H 
+! ELEMENTS:  E  N  H FE 
 !
 !-----------------------------------------------------------------------------------------------------------------------------------
 !
@@ -30,7 +30,7 @@ module ZDPlasKin
 !
 ! config
 !
-  integer, parameter :: species_max = 43, species_electrons = 1, species_length = 7, reactions_max = 522, reactions_length = 35
+  integer, parameter :: species_max = 45, species_electrons = 1, species_length = 7, reactions_max = 518, reactions_length = 35
   double precision                          :: density(species_max)
   integer                                   :: species_charge(species_max)
   character(species_length)                 :: species_name(species_max)
@@ -111,12 +111,12 @@ module ZDPlasKin
 !
   data species_charge(1:species_max) &
   /-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,-1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0,&
-    0/
+    0, 0, 0/
   data species_name(1:species_max) &
   /"E      ","N      ","N2     ","H      ","H2     ","NH     ","NH2    ","NH3    ","H2(V1) ","H2(V2) ","H2(V3) ","H2(A)  ",&
    "N(2D)  ","N(2P)  ","N2(V1) ","N2(V2) ","N2(V3) ","N2(V4) ","N2(V5) ","N2(V6) ","N2(V7) ","N2(V8) ","N2(A'1)","N2(B3) ",&
    "N2(A3) ","N2(C3) ","H^-    ","H^+    ","H2^+   ","H3^+   ","N^+    ","N2^+   ","N3^+   ","N4^+   ","NH^+   ","NH2^+  ",&
-   "NH3^+  ","NH4^+  ","N2H^+  ","N(S)   ","H(S)   ","NH(S)  ","NH2(S) "/
+   "NH3^+  ","NH4^+  ","N2H^+  ","NH3FE  ","NH2FE  ","NHFE   ","NFE    ","HFE    ","FE     "/
   data reaction_sign(1:54) &
   /"bolsig:N->N                        ","bolsig:N2->N+N(2D)                 ","bolsig:N->N(2P)                    ",&
    "bolsig:H->H                        ","bolsig:H->H^+                      ","bolsig:H2->H2                      ",&
@@ -286,21 +286,20 @@ module ZDPlasKin
    "N2(V6)=>N2(V5)                     ","N2(V5)=>N2(V4)                     ","N2(V4)=>N2(V3)                     ",&
    "N2(V3)=>N2(V2)                     ","N2(V2)=>N2(V1)                     ","N2(V1)=>N2                         ",&
    "H2(V3)=>H2(V2)                     ","H2(V2)=>H2(V1)                     ","H2(V1)=>H2                         ",&
-   "H2(A)=>H2                          ","N=>N(S)                            ","N(2P)=>N(S)                        ",&
-   "N(2D)=>N(S)                        ","H=>H(S)                            ","NH=>NH(S)                          "/
-  data reaction_sign(487:522) &
-  /"NH2=>NH2(S)                        ","N+N(S)=>N2                         ","N+H(S)=>NH(S)                      ",&
-   "N(2P)+N(S)=>N2                     ","N(2D)+N(S)=>N2                     ","H+H(S)=>H2                         ",&
-   "H+N(S)=>NH(S)                      ","H+NH(S)=>NH2(S)                    ","H+NH2(S)=>NH3                      ",&
-   "NH+H(S)=>NH2(S)                    ","NH2+H(S)=>NH3                      ","H2+NH(S)=>NH3                      ",&
-   "H2(A)+NH(S)=>NH3                   ","N(S)+H(S)=>NH(S)                   ","N(S)+N(S)=>N2                      ",&
-   "NH(S)+H(S)=>NH2(S)                 ","NH2(S)+H(S)=>NH3                   ","H(S)+H(S)=>H2                      ",&
-   "N2(V1)=>2N(S)                      ","N2(V2)=>2N(S)                      ","N2(V3)=>2N(S)                      ",&
-   "N2(V4)=>2N(S)                      ","N2(V5)=>2N(S)                      ","N2(V6)=>2N(S)                      ",&
-   "N2(V7)=>2N(S)                      ","N2(V8)=>2N(S)                      ","N2(A3)=>2N(S)                      ",&
-   "N2(A'1)=>2N(S)                     ","N2(B3)=>2N(S)                      ","N2(C3)=>2N(S)                      ",&
-   "N2=>2N(S)                          ","H2(V1)=>2H(S)                      ","H2(V2)=>2H(S)                      ",&
-   "H2(V3)=>2H(S)                      ","H2(A)=>2H(S)                       ","H2=>2H(S)                          "/
+   "H2(A)=>H2                          ","NH3+FE=>NH3FE                      ","NH3FE=>NH3+FE                      ",&
+   "NH3FE+FE=>NH2FE+HFE                ","NH2FE+FE=>NHFE+HFE                 ","NHFE+FE=>NFE+HFE                   "/
+  data reaction_sign(487:518) &
+  /"NFE+NFE=>N2+FE+FE                  ","HFE+HFE=>H2+FE+FE                  ","NH3+FE+FE=>NH2FE+HFE               ",&
+   "NH2+FE=>NH2FE                      ","NH+FE=>NHFE                        ","N+FE=>NFE                          ",&
+   "H+FE=>HFE                          ","N+NFE=>N2+FE                       ","H+HFE=>H2+FE                       ",&
+   "N(2P)+FE=>NFE                      ","N(2D)+FE=>NFE                      ","N(2P)+NFE=>N2+FE                   ",&
+   "N(2D)+NFE=>N2+FE                   ","H2(A)+NHFE=>NH3+FE                 ","N2(V1)+FE+FE=>NFE+NFE              ",&
+   "N2(V2)+FE+FE=>NFE+NFE              ","N2(V3)+FE+FE=>NFE+NFE              ","N2(V4)+FE+FE=>NFE+NFE              ",&
+   "N2(V5)+FE+FE=>NFE+NFE              ","N2(V6)+FE+FE=>NFE+NFE              ","N2(V7)+FE+FE=>NFE+NFE              ",&
+   "N2(V8)+FE+FE=>NFE+NFE              ","N2(A3)+FE+FE=>NFE+NFE              ","N2(A'1)+FE+FE=>NFE+NFE             ",&
+   "N2(B3)+FE+FE=>NFE+NFE              ","N2(C3)+FE+FE=>NFE+NFE              ","N2+FE+FE=>NFE+NFE                  ",&
+   "H2(V1)+FE+FE=>HFE+HFE              ","H2(V2)+FE+FE=>HFE+HFE              ","H2(V3)+FE+FE=>HFE+HFE              ",&
+   "H2(A)+FE+FE=>HFE+HFE               ","H2+FE+FE=>HFE+HFE                  "/
   data bolsig_species(1:bolsig_species_max) &
   /"H  ","H2 ","N  ","N2 ","NH ","NH2","NH3"/
 contains
@@ -1089,9 +1088,9 @@ subroutine ZDPlasKin_write_file(FILE_SPECIES,FILE_REACTIONS,FILE_SOURCE_MATRIX,F
 300 if( lerror ) call ZDPlasKin_stop("ZDPlasKin ERROR: cannot write to file <" &
                                     // trim(adjustl(FILE_SOURCE_MATRIX)) // "> (subroutine ZDPlasKin_write_file)")
     close(ifile_unit)
-311 format(401x,43(1x,i9))
-312 format(A3,1x,A35,1x,43(1x,A9))
-313 format(i3,1x,A35,1x,43(1x,1pd9.2))
+311 format(401x,45(1x,i9))
+312 format(A3,1x,A35,1x,45(1x,A9))
+313 format(i3,1x,A35,1x,45(1x,1pd9.2))
   endif
   return
 end subroutine ZDPlasKin_write_file
@@ -1150,14 +1149,14 @@ subroutine ZDPlasKin_write_qtplaskin(time,LFORCE_WRITE)
     call ZDPlasKin_reac_source_matrix(rrt(:),mrtm(:,:))
     open(ifile_unit,file="qt_matrix.txt",action="write",err=200)
     do i = 1, species_max
-      write(ifile_unit,"(522(i3))",err=200) int(mrtm(i,:))
+      write(ifile_unit,"(518(i3))",err=200) int(mrtm(i,:))
     enddo
     lerror = .false.
 200 if( lerror ) call ZDPlasKin_stop("ZDPlasKin ERROR: cannot write to file " // &
                                      "<qt_matrix.txt> (subroutine writer_save_qtplaskin)")
     close(ifile_unit)
     open(ifile_unit,file="qt_densities.txt",action="write",err=300)
-    write(ifile_unit,"(1x,A14,43(111x,i2.2))",err=300) "Time_s", ( i, i = 1, species_max )
+    write(ifile_unit,"(1x,A14,45(111x,i2.2))",err=300) "Time_s", ( i, i = 1, species_max )
     lerror = .false.
 300 if( lerror ) call ZDPlasKin_stop("ZDPlasKin ERROR: cannot write to file " // &
                                      "<qt_densities.txt> (subroutine writer_save_qtplaskin)")
@@ -1173,7 +1172,7 @@ subroutine ZDPlasKin_write_qtplaskin(time,LFORCE_WRITE)
                                      "<qt_conditions.txt> (subroutine writer_save_qtplaskin)")
     close(ifile_unit)
     open(ifile_unit,file="qt_rates.txt",action="write",err=500)
-    write(ifile_unit,"(1x,A12,522(101x,i3.3))",err=500) "Time_s", ( i, i = 1, reactions_max )
+    write(ifile_unit,"(1x,A12,518(101x,i3.3))",err=500) "Time_s", ( i, i = 1, reactions_max )
     lerror = .false.
 500 if( lerror ) call ZDPlasKin_stop("ZDPlasKin ERROR: cannot write to file " // &
                                      "<qt_rates.txt> (subroutine writer_save_qtplaskin)")
@@ -1194,7 +1193,7 @@ subroutine ZDPlasKin_write_qtplaskin(time,LFORCE_WRITE)
     endif
     if( rtol > qtplaskin_rtol .or. lfirst ) then
       open(ifile_unit,file="qt_densities.txt",access="append")
-      write(ifile_unit,"(1pe15.6,43(1pe13.4))") densav(0,2), densav(1:,2)
+      write(ifile_unit,"(1pe15.6,45(1pe13.4))") densav(0,2), densav(1:,2)
       close(ifile_unit)
       open(ifile_unit,file="qt_conditions.txt",access="append")
       cond(1) = ZDPlasKin_cfg(3)
@@ -2781,103 +2780,126 @@ subroutine ZDPlasKin_reac_source_matrix(reac_rate_local,reac_source_local)
   reac_source_local(09,480) = - reac_rate_local(480) 
   reac_source_local(05,481) = + reac_rate_local(481) 
   reac_source_local(12,481) = - reac_rate_local(481) 
-  reac_source_local(02,482) = - reac_rate_local(482) 
+  reac_source_local(08,482) = - reac_rate_local(482) 
   reac_source_local(40,482) = + reac_rate_local(482) 
-  reac_source_local(14,483) = - reac_rate_local(483) 
-  reac_source_local(40,483) = + reac_rate_local(483) 
-  reac_source_local(13,484) = - reac_rate_local(484) 
-  reac_source_local(40,484) = + reac_rate_local(484) 
-  reac_source_local(04,485) = - reac_rate_local(485) 
-  reac_source_local(41,485) = + reac_rate_local(485) 
-  reac_source_local(06,486) = - reac_rate_local(486) 
-  reac_source_local(42,486) = + reac_rate_local(486) 
-  reac_source_local(07,487) = - reac_rate_local(487) 
-  reac_source_local(43,487) = + reac_rate_local(487) 
-  reac_source_local(02,488) = - reac_rate_local(488) 
-  reac_source_local(03,488) = + reac_rate_local(488) 
-  reac_source_local(40,488) = - reac_rate_local(488) 
-  reac_source_local(02,489) = - reac_rate_local(489) 
-  reac_source_local(41,489) = - reac_rate_local(489) 
-  reac_source_local(42,489) = + reac_rate_local(489) 
-  reac_source_local(03,490) = + reac_rate_local(490) 
-  reac_source_local(14,490) = - reac_rate_local(490) 
-  reac_source_local(40,490) = - reac_rate_local(490) 
-  reac_source_local(03,491) = + reac_rate_local(491) 
-  reac_source_local(13,491) = - reac_rate_local(491) 
-  reac_source_local(40,491) = - reac_rate_local(491) 
-  reac_source_local(04,492) = - reac_rate_local(492) 
-  reac_source_local(05,492) = + reac_rate_local(492) 
-  reac_source_local(41,492) = - reac_rate_local(492) 
+  reac_source_local(45,482) = - reac_rate_local(482) 
+  reac_source_local(08,483) = + reac_rate_local(483) 
+  reac_source_local(40,483) = - reac_rate_local(483) 
+  reac_source_local(45,483) = + reac_rate_local(483) 
+  reac_source_local(40,484) = - reac_rate_local(484) 
+  reac_source_local(41,484) = + reac_rate_local(484) 
+  reac_source_local(44,484) = + reac_rate_local(484) 
+  reac_source_local(45,484) = - reac_rate_local(484) 
+  reac_source_local(41,485) = - reac_rate_local(485) 
+  reac_source_local(42,485) = + reac_rate_local(485) 
+  reac_source_local(44,485) = + reac_rate_local(485) 
+  reac_source_local(45,485) = - reac_rate_local(485) 
+  reac_source_local(42,486) = - reac_rate_local(486) 
+  reac_source_local(43,486) = + reac_rate_local(486) 
+  reac_source_local(44,486) = + reac_rate_local(486) 
+  reac_source_local(45,486) = - reac_rate_local(486) 
+  reac_source_local(03,487) = + reac_rate_local(487) 
+  reac_source_local(43,487) = - reac_rate_local(487) * 2.d0
+  reac_source_local(45,487) = + reac_rate_local(487) * 2.d0
+  reac_source_local(05,488) = + reac_rate_local(488) 
+  reac_source_local(44,488) = - reac_rate_local(488) * 2.d0
+  reac_source_local(45,488) = + reac_rate_local(488) * 2.d0
+  reac_source_local(08,489) = - reac_rate_local(489) 
+  reac_source_local(41,489) = + reac_rate_local(489) 
+  reac_source_local(44,489) = + reac_rate_local(489) 
+  reac_source_local(45,489) = - reac_rate_local(489) * 2.d0
+  reac_source_local(07,490) = - reac_rate_local(490) 
+  reac_source_local(41,490) = + reac_rate_local(490) 
+  reac_source_local(45,490) = - reac_rate_local(490) 
+  reac_source_local(06,491) = - reac_rate_local(491) 
+  reac_source_local(42,491) = + reac_rate_local(491) 
+  reac_source_local(45,491) = - reac_rate_local(491) 
+  reac_source_local(02,492) = - reac_rate_local(492) 
+  reac_source_local(43,492) = + reac_rate_local(492) 
+  reac_source_local(45,492) = - reac_rate_local(492) 
   reac_source_local(04,493) = - reac_rate_local(493) 
-  reac_source_local(40,493) = - reac_rate_local(493) 
-  reac_source_local(42,493) = + reac_rate_local(493) 
-  reac_source_local(04,494) = - reac_rate_local(494) 
-  reac_source_local(42,494) = - reac_rate_local(494) 
-  reac_source_local(43,494) = + reac_rate_local(494) 
+  reac_source_local(44,493) = + reac_rate_local(493) 
+  reac_source_local(45,493) = - reac_rate_local(493) 
+  reac_source_local(02,494) = - reac_rate_local(494) 
+  reac_source_local(03,494) = + reac_rate_local(494) 
+  reac_source_local(43,494) = - reac_rate_local(494) 
+  reac_source_local(45,494) = + reac_rate_local(494) 
   reac_source_local(04,495) = - reac_rate_local(495) 
-  reac_source_local(08,495) = + reac_rate_local(495) 
-  reac_source_local(43,495) = - reac_rate_local(495) 
-  reac_source_local(06,496) = - reac_rate_local(496) 
-  reac_source_local(41,496) = - reac_rate_local(496) 
+  reac_source_local(05,495) = + reac_rate_local(495) 
+  reac_source_local(44,495) = - reac_rate_local(495) 
+  reac_source_local(45,495) = + reac_rate_local(495) 
+  reac_source_local(14,496) = - reac_rate_local(496) 
   reac_source_local(43,496) = + reac_rate_local(496) 
-  reac_source_local(07,497) = - reac_rate_local(497) 
-  reac_source_local(08,497) = + reac_rate_local(497) 
-  reac_source_local(41,497) = - reac_rate_local(497) 
-  reac_source_local(05,498) = - reac_rate_local(498) 
-  reac_source_local(08,498) = + reac_rate_local(498) 
-  reac_source_local(42,498) = - reac_rate_local(498) 
-  reac_source_local(08,499) = + reac_rate_local(499) 
-  reac_source_local(12,499) = - reac_rate_local(499) 
-  reac_source_local(42,499) = - reac_rate_local(499) 
-  reac_source_local(40,500) = - reac_rate_local(500) 
-  reac_source_local(41,500) = - reac_rate_local(500) 
-  reac_source_local(42,500) = + reac_rate_local(500) 
-  reac_source_local(03,501) = + reac_rate_local(501) 
-  reac_source_local(40,501) = - reac_rate_local(501) * 2.d0
-  reac_source_local(41,502) = - reac_rate_local(502) 
-  reac_source_local(42,502) = - reac_rate_local(502) 
-  reac_source_local(43,502) = + reac_rate_local(502) 
-  reac_source_local(08,503) = + reac_rate_local(503) 
-  reac_source_local(41,503) = - reac_rate_local(503) 
-  reac_source_local(43,503) = - reac_rate_local(503) 
-  reac_source_local(05,504) = + reac_rate_local(504) 
-  reac_source_local(41,504) = - reac_rate_local(504) * 2.d0
-  reac_source_local(15,505) = - reac_rate_local(505) 
-  reac_source_local(40,505) = + reac_rate_local(505) * 2.d0
-  reac_source_local(16,506) = - reac_rate_local(506) 
-  reac_source_local(40,506) = + reac_rate_local(506) * 2.d0
-  reac_source_local(17,507) = - reac_rate_local(507) 
-  reac_source_local(40,507) = + reac_rate_local(507) * 2.d0
-  reac_source_local(18,508) = - reac_rate_local(508) 
-  reac_source_local(40,508) = + reac_rate_local(508) * 2.d0
-  reac_source_local(19,509) = - reac_rate_local(509) 
-  reac_source_local(40,509) = + reac_rate_local(509) * 2.d0
-  reac_source_local(20,510) = - reac_rate_local(510) 
-  reac_source_local(40,510) = + reac_rate_local(510) * 2.d0
-  reac_source_local(21,511) = - reac_rate_local(511) 
-  reac_source_local(40,511) = + reac_rate_local(511) * 2.d0
-  reac_source_local(22,512) = - reac_rate_local(512) 
-  reac_source_local(40,512) = + reac_rate_local(512) * 2.d0
-  reac_source_local(25,513) = - reac_rate_local(513) 
-  reac_source_local(40,513) = + reac_rate_local(513) * 2.d0
-  reac_source_local(23,514) = - reac_rate_local(514) 
-  reac_source_local(40,514) = + reac_rate_local(514) * 2.d0
-  reac_source_local(24,515) = - reac_rate_local(515) 
-  reac_source_local(40,515) = + reac_rate_local(515) * 2.d0
-  reac_source_local(26,516) = - reac_rate_local(516) 
-  reac_source_local(40,516) = + reac_rate_local(516) * 2.d0
-  reac_source_local(03,517) = - reac_rate_local(517) 
-  reac_source_local(40,517) = + reac_rate_local(517) * 2.d0
-  reac_source_local(09,518) = - reac_rate_local(518) 
-  reac_source_local(41,518) = + reac_rate_local(518) * 2.d0
-  reac_source_local(10,519) = - reac_rate_local(519) 
-  reac_source_local(41,519) = + reac_rate_local(519) * 2.d0
-  reac_source_local(11,520) = - reac_rate_local(520) 
-  reac_source_local(41,520) = + reac_rate_local(520) * 2.d0
-  reac_source_local(12,521) = - reac_rate_local(521) 
-  reac_source_local(41,521) = + reac_rate_local(521) * 2.d0
-  reac_source_local(05,522) = - reac_rate_local(522) 
-  reac_source_local(41,522) = + reac_rate_local(522) * 2.d0
+  reac_source_local(45,496) = - reac_rate_local(496) 
+  reac_source_local(13,497) = - reac_rate_local(497) 
+  reac_source_local(43,497) = + reac_rate_local(497) 
+  reac_source_local(45,497) = - reac_rate_local(497) 
+  reac_source_local(03,498) = + reac_rate_local(498) 
+  reac_source_local(14,498) = - reac_rate_local(498) 
+  reac_source_local(43,498) = - reac_rate_local(498) 
+  reac_source_local(45,498) = + reac_rate_local(498) 
+  reac_source_local(03,499) = + reac_rate_local(499) 
+  reac_source_local(13,499) = - reac_rate_local(499) 
+  reac_source_local(43,499) = - reac_rate_local(499) 
+  reac_source_local(45,499) = + reac_rate_local(499) 
+  reac_source_local(08,500) = + reac_rate_local(500) 
+  reac_source_local(12,500) = - reac_rate_local(500) 
+  reac_source_local(42,500) = - reac_rate_local(500) 
+  reac_source_local(45,500) = + reac_rate_local(500) 
+  reac_source_local(15,501) = - reac_rate_local(501) 
+  reac_source_local(43,501) = + reac_rate_local(501) * 2.d0
+  reac_source_local(45,501) = - reac_rate_local(501) * 2.d0
+  reac_source_local(16,502) = - reac_rate_local(502) 
+  reac_source_local(43,502) = + reac_rate_local(502) * 2.d0
+  reac_source_local(45,502) = - reac_rate_local(502) * 2.d0
+  reac_source_local(17,503) = - reac_rate_local(503) 
+  reac_source_local(43,503) = + reac_rate_local(503) * 2.d0
+  reac_source_local(45,503) = - reac_rate_local(503) * 2.d0
+  reac_source_local(18,504) = - reac_rate_local(504) 
+  reac_source_local(43,504) = + reac_rate_local(504) * 2.d0
+  reac_source_local(45,504) = - reac_rate_local(504) * 2.d0
+  reac_source_local(19,505) = - reac_rate_local(505) 
+  reac_source_local(43,505) = + reac_rate_local(505) * 2.d0
+  reac_source_local(45,505) = - reac_rate_local(505) * 2.d0
+  reac_source_local(20,506) = - reac_rate_local(506) 
+  reac_source_local(43,506) = + reac_rate_local(506) * 2.d0
+  reac_source_local(45,506) = - reac_rate_local(506) * 2.d0
+  reac_source_local(21,507) = - reac_rate_local(507) 
+  reac_source_local(43,507) = + reac_rate_local(507) * 2.d0
+  reac_source_local(45,507) = - reac_rate_local(507) * 2.d0
+  reac_source_local(22,508) = - reac_rate_local(508) 
+  reac_source_local(43,508) = + reac_rate_local(508) * 2.d0
+  reac_source_local(45,508) = - reac_rate_local(508) * 2.d0
+  reac_source_local(25,509) = - reac_rate_local(509) 
+  reac_source_local(43,509) = + reac_rate_local(509) * 2.d0
+  reac_source_local(45,509) = - reac_rate_local(509) * 2.d0
+  reac_source_local(23,510) = - reac_rate_local(510) 
+  reac_source_local(43,510) = + reac_rate_local(510) * 2.d0
+  reac_source_local(45,510) = - reac_rate_local(510) * 2.d0
+  reac_source_local(24,511) = - reac_rate_local(511) 
+  reac_source_local(43,511) = + reac_rate_local(511) * 2.d0
+  reac_source_local(45,511) = - reac_rate_local(511) * 2.d0
+  reac_source_local(26,512) = - reac_rate_local(512) 
+  reac_source_local(43,512) = + reac_rate_local(512) * 2.d0
+  reac_source_local(45,512) = - reac_rate_local(512) * 2.d0
+  reac_source_local(03,513) = - reac_rate_local(513) 
+  reac_source_local(43,513) = + reac_rate_local(513) * 2.d0
+  reac_source_local(45,513) = - reac_rate_local(513) * 2.d0
+  reac_source_local(09,514) = - reac_rate_local(514) 
+  reac_source_local(44,514) = + reac_rate_local(514) * 2.d0
+  reac_source_local(45,514) = - reac_rate_local(514) * 2.d0
+  reac_source_local(10,515) = - reac_rate_local(515) 
+  reac_source_local(44,515) = + reac_rate_local(515) * 2.d0
+  reac_source_local(45,515) = - reac_rate_local(515) * 2.d0
+  reac_source_local(11,516) = - reac_rate_local(516) 
+  reac_source_local(44,516) = + reac_rate_local(516) * 2.d0
+  reac_source_local(45,516) = - reac_rate_local(516) * 2.d0
+  reac_source_local(12,517) = - reac_rate_local(517) 
+  reac_source_local(44,517) = + reac_rate_local(517) * 2.d0
+  reac_source_local(45,517) = - reac_rate_local(517) * 2.d0
+  reac_source_local(05,518) = - reac_rate_local(518) 
+  reac_source_local(44,518) = + reac_rate_local(518) * 2.d0
+  reac_source_local(45,518) = - reac_rate_local(518) * 2.d0
   return
 end subroutine ZDPlasKin_reac_source_matrix
 !-----------------------------------------------------------------------------------------------------------------------------------
@@ -2890,7 +2912,7 @@ subroutine ZDPlasKin_fex(neq,t,y,ydot)
   integer,          intent(in)  :: neq
   double precision, intent(in)  :: t, y(neq)
   double precision, intent(out) :: ydot(neq)
-  if( lgas_heating ) ZDPlasKin_cfg(1) = y(44)
+  if( lgas_heating ) ZDPlasKin_cfg(1) = y(46)
   density(:) = y(1:species_max)
   call ZDPlasKin_reac_rates(t)
   rrt(001) = rrt(001) * density(01) * density(02) 
@@ -3374,47 +3396,43 @@ subroutine ZDPlasKin_fex(neq,t,y,ydot)
   rrt(479) = rrt(479) * density(10) 
   rrt(480) = rrt(480) * density(09) 
   rrt(481) = rrt(481) * density(12) 
-  rrt(482) = rrt(482) * density(02) 
-  rrt(483) = rrt(483) * density(14) 
-  rrt(484) = rrt(484) * density(13) 
-  rrt(485) = rrt(485) * density(04) 
-  rrt(486) = rrt(486) * density(06) 
-  rrt(487) = rrt(487) * density(07) 
-  rrt(488) = rrt(488) * density(02) * density(40) 
-  rrt(489) = rrt(489) * density(02) * density(41) 
-  rrt(490) = rrt(490) * density(14) * density(40) 
-  rrt(491) = rrt(491) * density(13) * density(40) 
-  rrt(492) = rrt(492) * density(04) * density(41) 
-  rrt(493) = rrt(493) * density(04) * density(40) 
-  rrt(494) = rrt(494) * density(04) * density(42) 
-  rrt(495) = rrt(495) * density(04) * density(43) 
-  rrt(496) = rrt(496) * density(06) * density(41) 
-  rrt(497) = rrt(497) * density(07) * density(41) 
-  rrt(498) = rrt(498) * density(05) * density(42) 
-  rrt(499) = rrt(499) * density(12) * density(42) 
-  rrt(500) = rrt(500) * density(40) * density(41) 
-  rrt(501) = rrt(501) * density(40)**2 
-  rrt(502) = rrt(502) * density(41) * density(42) 
-  rrt(503) = rrt(503) * density(41) * density(43) 
-  rrt(504) = rrt(504) * density(41)**2 
-  rrt(505) = rrt(505) * density(15) 
-  rrt(506) = rrt(506) * density(16) 
-  rrt(507) = rrt(507) * density(17) 
-  rrt(508) = rrt(508) * density(18) 
-  rrt(509) = rrt(509) * density(19) 
-  rrt(510) = rrt(510) * density(20) 
-  rrt(511) = rrt(511) * density(21) 
-  rrt(512) = rrt(512) * density(22) 
-  rrt(513) = rrt(513) * density(25) 
-  rrt(514) = rrt(514) * density(23) 
-  rrt(515) = rrt(515) * density(24) 
-  rrt(516) = rrt(516) * density(26) 
-  rrt(517) = rrt(517) * density(03) 
-  rrt(518) = rrt(518) * density(09) 
-  rrt(519) = rrt(519) * density(10) 
-  rrt(520) = rrt(520) * density(11) 
-  rrt(521) = rrt(521) * density(12) 
-  rrt(522) = rrt(522) * density(05) 
+  rrt(482) = rrt(482) * density(08) * density(45) 
+  rrt(483) = rrt(483) * density(40) 
+  rrt(484) = rrt(484) * density(40) * density(45) 
+  rrt(485) = rrt(485) * density(41) * density(45) 
+  rrt(486) = rrt(486) * density(42) * density(45) 
+  rrt(487) = rrt(487) * density(43)**2 
+  rrt(488) = rrt(488) * density(44)**2 
+  rrt(489) = rrt(489) * density(08) * density(45)**2 
+  rrt(490) = rrt(490) * density(07) * density(45) 
+  rrt(491) = rrt(491) * density(06) * density(45) 
+  rrt(492) = rrt(492) * density(02) * density(45) 
+  rrt(493) = rrt(493) * density(04) * density(45) 
+  rrt(494) = rrt(494) * density(02) * density(43) 
+  rrt(495) = rrt(495) * density(04) * density(44) 
+  rrt(496) = rrt(496) * density(14) * density(45) 
+  rrt(497) = rrt(497) * density(13) * density(45) 
+  rrt(498) = rrt(498) * density(14) * density(43) 
+  rrt(499) = rrt(499) * density(13) * density(43) 
+  rrt(500) = rrt(500) * density(12) * density(42) 
+  rrt(501) = rrt(501) * density(15) * density(45)**2 
+  rrt(502) = rrt(502) * density(16) * density(45)**2 
+  rrt(503) = rrt(503) * density(17) * density(45)**2 
+  rrt(504) = rrt(504) * density(18) * density(45)**2 
+  rrt(505) = rrt(505) * density(19) * density(45)**2 
+  rrt(506) = rrt(506) * density(20) * density(45)**2 
+  rrt(507) = rrt(507) * density(21) * density(45)**2 
+  rrt(508) = rrt(508) * density(22) * density(45)**2 
+  rrt(509) = rrt(509) * density(25) * density(45)**2 
+  rrt(510) = rrt(510) * density(23) * density(45)**2 
+  rrt(511) = rrt(511) * density(24) * density(45)**2 
+  rrt(512) = rrt(512) * density(26) * density(45)**2 
+  rrt(513) = rrt(513) * density(03) * density(45)**2 
+  rrt(514) = rrt(514) * density(09) * density(45)**2 
+  rrt(515) = rrt(515) * density(10) * density(45)**2 
+  rrt(516) = rrt(516) * density(11) * density(45)**2 
+  rrt(517) = rrt(517) * density(12) * density(45)**2 
+  rrt(518) = rrt(518) * density(05) * density(45)**2 
   ydot(01) = +rrt(005)+rrt(007)+rrt(008)-rrt(010)+rrt(023)+rrt(024)+rrt(048)+rrt(049)+rrt(050)+rrt(051)+rrt(055)+rrt(056)+rrt(059)&
              +rrt(060)+rrt(061)+rrt(062)-rrt(063)-rrt(064)-rrt(065)-rrt(066)-rrt(067)-rrt(068)-rrt(069)-rrt(070)-rrt(071)-rrt(072)&
              -rrt(073)-rrt(074)-rrt(075)-rrt(076)-rrt(077)-rrt(078)-rrt(079)-rrt(080)-rrt(081)-rrt(082)-rrt(083)-rrt(084)-rrt(085)&
@@ -3425,7 +3443,7 @@ subroutine ZDPlasKin_fex(neq,t,y,ydot)
              +rrt(160)+rrt(170)-rrt(171)-rrt(172)+rrt(173)-rrt(174)-rrt(175)-rrt(176)-rrt(177)-rrt(178)-  2.d0 * rrt(179)+rrt(180)&
              +rrt(188)+rrt(189)+rrt(192)-rrt(193)-  2.d0 * rrt(202)-  2.d0 * rrt(203)-  2.d0 * rrt(204)-  2.d0 * rrt(205)&
              -  2.d0 * rrt(206)-  2.d0 * rrt(207)-  2.d0 * rrt(208)-  2.d0 * rrt(209)-  2.d0 * rrt(210)-  2.d0 * rrt(211)-rrt(212)&
-             -rrt(213)-rrt(216)-rrt(217)+rrt(229)+rrt(230)-rrt(231)-rrt(233)-rrt(482)-rrt(488)-rrt(489) 
+             -rrt(213)-rrt(216)-rrt(217)+rrt(229)+rrt(230)-rrt(231)-rrt(233)-rrt(492)-rrt(494) 
   ydot(03) = -rrt(002)-rrt(023)-rrt(024)-rrt(025)-rrt(026)-rrt(027)-rrt(028)-rrt(029)-rrt(030)-rrt(031)-rrt(032)-rrt(033)-rrt(034)&
              -rrt(035)-rrt(036)-rrt(037)-rrt(038)-rrt(039)-rrt(040)-rrt(041)-rrt(042)-rrt(043)-rrt(044)-rrt(045)-rrt(046)+rrt(066)&
              +  2.d0 * rrt(069)+rrt(070)+rrt(082)+rrt(085)+rrt(086)+rrt(091)+rrt(094)+rrt(095)+  2.d0 * rrt(096)+rrt(097)-rrt(106)&
@@ -3436,7 +3454,7 @@ subroutine ZDPlasKin_fex(neq,t,y,ydot)
              +  2.d0 * rrt(264)+rrt(265)+rrt(266)+rrt(267)+rrt(268)+rrt(269)+rrt(277)+rrt(285)+rrt(293)+rrt(310)+rrt(311)+rrt(312)&
              +rrt(313)+rrt(314)+rrt(315)+rrt(316)-rrt(317)-rrt(324)-rrt(331)-rrt(338)-rrt(345)-rrt(352)-rrt(359)-rrt(372)-rrt(380)&
              -rrt(388)+rrt(396)+rrt(404)+rrt(412)-rrt(420)-rrt(427)-rrt(434)+rrt(441)+rrt(448)+rrt(455)+rrt(462)+rrt(463)+rrt(464)&
-             +rrt(465)+rrt(477)+rrt(488)+rrt(490)+rrt(491)+rrt(501)-rrt(517) 
+             +rrt(465)+rrt(477)+rrt(487)+rrt(494)+rrt(498)+rrt(499)-rrt(513) 
   ydot(04) = -rrt(005)+rrt(008)+  2.d0 * rrt(009)+rrt(010)+rrt(047)+rrt(049)+rrt(051)+rrt(053)+rrt(056)+rrt(057)+rrt(060)&
              +  2.d0 * rrt(071)+rrt(072)+  3.d0 * rrt(073)+rrt(074)+rrt(075)+  2.d0 * rrt(076)+  2.d0 * rrt(077)+rrt(078)&
              +  2.d0 * rrt(079)+rrt(080)+rrt(082)+rrt(090)+rrt(093)+rrt(098)+rrt(099)+rrt(100)-rrt(101)+rrt(102)-rrt(103)+rrt(104)&
@@ -3446,7 +3464,7 @@ subroutine ZDPlasKin_fex(neq,t,y,ydot)
              +rrt(195)+rrt(196)+rrt(197)+rrt(198)+rrt(200)-  2.d0 * rrt(214)-  2.d0 * rrt(215)-rrt(216)-rrt(217)-rrt(218)-rrt(219)&
              -rrt(220)-rrt(221)+  3.d0 * rrt(235)+  2.d0 * rrt(236)+rrt(237)+rrt(238)-rrt(240)+rrt(241)+rrt(242)+  2.d0 * rrt(243)&
              -rrt(244)+  2.d0 * rrt(246)+rrt(247)+  2.d0 * rrt(248)+rrt(249)+rrt(250)+rrt(251)+rrt(252)+rrt(257)+rrt(258)+rrt(259)&
-             +rrt(260)+rrt(261)+rrt(262)+rrt(263)+rrt(264)-rrt(485)-rrt(492)-rrt(493)-rrt(494)-rrt(495) 
+             +rrt(260)+rrt(261)+rrt(262)+rrt(263)+rrt(264)-rrt(493)-rrt(495) 
   ydot(05) = -rrt(007)-rrt(008)-rrt(009)-rrt(010)-rrt(011)-rrt(012)-rrt(013)-rrt(014)-rrt(015)-rrt(016)-rrt(017)-rrt(018)-rrt(019)&
              -rrt(020)-rrt(021)+rrt(052)+rrt(058)+rrt(059)+rrt(060)+rrt(072)+rrt(081)+rrt(089)-rrt(090)-rrt(093)-rrt(102)+rrt(103)&
              -rrt(104)+rrt(105)-rrt(107)-rrt(108)-rrt(114)-rrt(119)-rrt(122)-rrt(126)-rrt(127)-rrt(144)+rrt(172)+rrt(180)+rrt(181)&
@@ -3455,92 +3473,90 @@ subroutine ZDPlasKin_fex(neq,t,y,ydot)
              +  2.d0 * rrt(254)+  2.d0 * rrt(255)+  2.d0 * rrt(256)+rrt(265)+rrt(266)+rrt(267)+rrt(268)+rrt(301)+rrt(304)+rrt(307)&
              +rrt(366)+rrt(367)-rrt(368)-rrt(370)+rrt(372)+rrt(373)+rrt(374)+rrt(375)+rrt(376)+rrt(377)+rrt(378)+rrt(379)-rrt(396)&
              -rrt(397)-rrt(398)-rrt(399)-rrt(400)-rrt(401)-rrt(402)-rrt(403)+rrt(420)+rrt(421)+rrt(422)+rrt(423)+rrt(424)+rrt(425)&
-             +rrt(426)-rrt(441)-rrt(442)-rrt(443)-rrt(444)-rrt(445)-rrt(446)-rrt(447)+rrt(480)+rrt(481)+rrt(492)-rrt(498)+rrt(504)&
-             -rrt(522) 
+             +rrt(426)-rrt(441)-rrt(442)-rrt(443)-rrt(444)-rrt(445)-rrt(446)-rrt(447)+rrt(480)+rrt(481)+rrt(488)+rrt(495)-rrt(518) 
   ydot(06) = -rrt(047)-rrt(048)-rrt(049)+rrt(053)+rrt(058)+rrt(062)+rrt(075)+rrt(077)+rrt(087)-rrt(099)+rrt(109)+rrt(113)+rrt(118)&
              +rrt(122)+rrt(123)+rrt(126)+rrt(134)+rrt(153)+rrt(160)+rrt(170)-rrt(173)-rrt(174)+rrt(175)+rrt(176)+rrt(177)+rrt(178)&
              -rrt(180)+rrt(181)-rrt(184)-  2.d0 * rrt(188)-rrt(189)-  2.d0 * rrt(190)-  2.d0 * rrt(191)-rrt(192)+  2.d0 * rrt(193)&
-             +rrt(194)+rrt(195)-rrt(199)+rrt(201)+rrt(216)+rrt(217)-rrt(218)-rrt(219)-rrt(222)-rrt(223)-rrt(486)-rrt(496) 
+             +rrt(194)+rrt(195)-rrt(199)+rrt(201)+rrt(216)+rrt(217)-rrt(218)-rrt(219)-rrt(222)-rrt(223)-rrt(491) 
   ydot(07) = -rrt(050)-rrt(051)-rrt(052)-rrt(053)+rrt(057)+rrt(061)+rrt(078)+rrt(079)+rrt(081)-rrt(100)+rrt(112)+rrt(115)+rrt(123)&
              +rrt(152)-rrt(171)-rrt(172)-rrt(181)+rrt(182)-rrt(183)+rrt(184)+rrt(188)-rrt(189)-rrt(193)-  2.d0 * rrt(194)-rrt(195)&
-             -rrt(196)-rrt(197)-rrt(198)+  2.d0 * rrt(199)+rrt(200)+rrt(212)+rrt(213)+rrt(218)+rrt(219)-rrt(220)-rrt(221)-rrt(487)&
-             -rrt(497) 
+             -rrt(196)-rrt(197)-rrt(198)+  2.d0 * rrt(199)+rrt(200)+rrt(212)+rrt(213)+rrt(218)+rrt(219)-rrt(220)-rrt(221)-rrt(490) 
   ydot(08) = -rrt(055)-rrt(056)-rrt(057)-rrt(058)-rrt(059)-rrt(060)-rrt(061)-rrt(062)+rrt(080)-rrt(087)-rrt(088)-rrt(089)-rrt(094)&
              -rrt(098)-rrt(105)-rrt(109)-rrt(110)-rrt(112)-rrt(113)-rrt(115)-rrt(116)-rrt(123)-rrt(152)-rrt(182)+rrt(183)+rrt(189)&
              +rrt(194)+rrt(196)+rrt(197)+rrt(198)-rrt(199)-rrt(200)-rrt(201)+rrt(220)+rrt(221)+rrt(222)+rrt(223)+rrt(242)+rrt(243)&
-             +rrt(495)+rrt(497)+rrt(498)+rrt(499)+rrt(503) 
+             -rrt(482)+rrt(483)-rrt(489)+rrt(500) 
   ydot(09) = +rrt(011)-rrt(176)-rrt(196)-rrt(301)+rrt(302)-rrt(304)+rrt(305)-rrt(307)+rrt(308)-  2.d0 * rrt(366)-rrt(367)&
              +  2.d0 * rrt(368)+rrt(369)+rrt(370)-rrt(371)-rrt(372)-rrt(373)-rrt(374)-rrt(375)-rrt(376)-rrt(377)-rrt(378)-rrt(379)&
              +rrt(380)+rrt(381)+rrt(382)+rrt(383)+rrt(384)+rrt(385)+rrt(386)+rrt(387)+rrt(396)+rrt(397)+rrt(398)+rrt(399)+rrt(400)&
              +rrt(401)+rrt(402)+rrt(403)-rrt(404)-rrt(405)-rrt(406)-rrt(407)-rrt(408)-rrt(409)-rrt(410)-rrt(411)-rrt(420)-rrt(421)&
              -rrt(422)-rrt(423)-rrt(424)-rrt(425)-rrt(426)+rrt(427)+rrt(428)+rrt(429)+rrt(430)+rrt(431)+rrt(432)+rrt(433)+rrt(441)&
              +rrt(442)+rrt(443)+rrt(444)+rrt(445)+rrt(446)+rrt(447)-rrt(448)-rrt(449)-rrt(450)-rrt(451)-rrt(452)-rrt(453)-rrt(454)&
-             +rrt(479)-rrt(480)-rrt(518) 
+             +rrt(479)-rrt(480)-rrt(514) 
   ydot(10) = +rrt(012)-rrt(177)-rrt(197)-rrt(302)+rrt(303)-rrt(305)+rrt(306)-rrt(308)+rrt(309)+rrt(366)-rrt(367)-rrt(368)&
              -  2.d0 * rrt(369)+rrt(370)+  2.d0 * rrt(371)-rrt(380)-rrt(381)-rrt(382)-rrt(383)-rrt(384)-rrt(385)-rrt(386)-rrt(387)&
              +rrt(388)+rrt(389)+rrt(390)+rrt(391)+rrt(392)+rrt(393)+rrt(394)+rrt(395)+rrt(404)+rrt(405)+rrt(406)+rrt(407)+rrt(408)&
              +rrt(409)+rrt(410)+rrt(411)-rrt(412)-rrt(413)-rrt(414)-rrt(415)-rrt(416)-rrt(417)-rrt(418)-rrt(419)-rrt(427)-rrt(428)&
              -rrt(429)-rrt(430)-rrt(431)-rrt(432)-rrt(433)+rrt(434)+rrt(435)+rrt(436)+rrt(437)+rrt(438)+rrt(439)+rrt(440)+rrt(448)&
              +rrt(449)+rrt(450)+rrt(451)+rrt(452)+rrt(453)+rrt(454)-rrt(455)-rrt(456)-rrt(457)-rrt(458)-rrt(459)-rrt(460)-rrt(461)&
-             +rrt(478)-rrt(479)-rrt(519) 
+             +rrt(478)-rrt(479)-rrt(515) 
   ydot(11) = +rrt(013)-rrt(178)-rrt(198)-rrt(303)-rrt(306)-rrt(309)+rrt(367)+rrt(369)-rrt(370)-rrt(371)-rrt(388)-rrt(389)-rrt(390)&
              -rrt(391)-rrt(392)-rrt(393)-rrt(394)-rrt(395)+rrt(412)+rrt(413)+rrt(414)+rrt(415)+rrt(416)+rrt(417)+rrt(418)+rrt(419)&
              -rrt(434)-rrt(435)-rrt(436)-rrt(437)-rrt(438)-rrt(439)-rrt(440)+rrt(455)+rrt(456)+rrt(457)+rrt(458)+rrt(459)+rrt(460)&
-             +rrt(461)-rrt(478)-rrt(520) 
-  ydot(12) = +rrt(014)+rrt(015)+rrt(016)+rrt(017)+rrt(018)+rrt(019)+rrt(020)+rrt(021)-rrt(175)-rrt(481)-rrt(499)-rrt(521) 
-  ydot(13) = +rrt(002)+rrt(064)-rrt(120)-rrt(121)-rrt(122)-rrt(123)+rrt(125)+rrt(228)-rrt(229)-rrt(484)-rrt(491) 
-  ydot(14) = +rrt(003)+rrt(065)-rrt(124)-rrt(125)-rrt(126)+rrt(138)-rrt(228)-rrt(230)-rrt(483)-rrt(490) 
+             +rrt(461)-rrt(478)-rrt(516) 
+  ydot(12) = +rrt(014)+rrt(015)+rrt(016)+rrt(017)+rrt(018)+rrt(019)+rrt(020)+rrt(021)-rrt(175)-rrt(481)-rrt(500)-rrt(517) 
+  ydot(13) = +rrt(002)+rrt(064)-rrt(120)-rrt(121)-rrt(122)-rrt(123)+rrt(125)+rrt(228)-rrt(229)-rrt(497)-rrt(499) 
+  ydot(14) = +rrt(003)+rrt(065)-rrt(124)-rrt(125)-rrt(126)+rrt(138)-rrt(228)-rrt(230)-rrt(496)-rrt(498) 
   ydot(15) = +rrt(026)+rrt(027)+rrt(149)-rrt(158)-rrt(269)+rrt(270)-rrt(277)+rrt(278)-rrt(285)+rrt(286)-rrt(293)+rrt(294)&
              -  2.d0 * rrt(310)-rrt(311)-rrt(312)-rrt(313)-rrt(314)-rrt(315)-rrt(316)+  2.d0 * rrt(317)+rrt(318)+rrt(319)+rrt(320)&
              +rrt(321)+rrt(322)+rrt(323)+rrt(324)-rrt(325)+rrt(331)-rrt(332)+rrt(338)-rrt(339)+rrt(345)-rrt(346)+rrt(352)-rrt(353)&
              +rrt(359)-rrt(360)+rrt(372)-rrt(373)+rrt(380)-rrt(381)+rrt(388)-rrt(389)-rrt(396)+rrt(397)-rrt(404)+rrt(405)-rrt(412)&
-             +rrt(413)-rrt(421)-rrt(428)-rrt(435)+rrt(442)+rrt(449)+rrt(456)+rrt(476)-rrt(477)-rrt(505) 
+             +rrt(413)-rrt(421)-rrt(428)-rrt(435)+rrt(442)+rrt(449)+rrt(456)+rrt(476)-rrt(477)-rrt(501) 
   ydot(16) = +rrt(028)+rrt(150)-rrt(159)-rrt(270)+rrt(271)-rrt(278)+rrt(279)-rrt(286)+rrt(287)-rrt(294)+rrt(295)+rrt(310)-rrt(311)&
              -rrt(317)-  2.d0 * rrt(318)-rrt(319)-rrt(320)-rrt(321)-rrt(322)-rrt(323)+rrt(324)+  2.d0 * rrt(325)+rrt(326)+rrt(327)&
              +rrt(328)+rrt(329)+rrt(330)+rrt(332)-rrt(333)+rrt(339)-rrt(340)+rrt(346)-rrt(347)+rrt(353)-rrt(354)+rrt(360)-rrt(361)&
              +rrt(373)-rrt(374)+rrt(381)-rrt(382)+rrt(389)-rrt(390)-rrt(397)+rrt(398)-rrt(405)+rrt(406)-rrt(413)+rrt(414)+rrt(420)&
              -rrt(422)+rrt(427)-rrt(429)+rrt(434)-rrt(436)-rrt(441)+rrt(443)-rrt(448)+rrt(450)-rrt(455)+rrt(457)+rrt(475)-rrt(476)&
-             -rrt(506) 
+             -rrt(502) 
   ydot(17) = +rrt(029)-rrt(271)+rrt(272)-rrt(279)+rrt(280)-rrt(287)+rrt(288)-rrt(295)+rrt(296)+rrt(311)-rrt(312)+rrt(318)-rrt(319)&
              -rrt(324)-rrt(325)-  2.d0 * rrt(326)-rrt(327)-rrt(328)-rrt(329)-rrt(330)+rrt(331)+rrt(332)+  2.d0 * rrt(333)+rrt(334)&
              +rrt(335)+rrt(336)+rrt(337)+rrt(340)-rrt(341)+rrt(347)-rrt(348)+rrt(354)-rrt(355)+rrt(361)-rrt(362)+rrt(374)-rrt(375)&
              +rrt(382)-rrt(383)+rrt(390)-rrt(391)-rrt(398)+rrt(399)-rrt(406)+rrt(407)-rrt(414)+rrt(415)+rrt(421)-rrt(423)+rrt(428)&
-             -rrt(430)+rrt(435)-rrt(437)-rrt(442)+rrt(444)-rrt(449)+rrt(451)-rrt(456)+rrt(458)+rrt(474)-rrt(475)-rrt(507) 
+             -rrt(430)+rrt(435)-rrt(437)-rrt(442)+rrt(444)-rrt(449)+rrt(451)-rrt(456)+rrt(458)+rrt(474)-rrt(475)-rrt(503) 
   ydot(18) = +rrt(030)-rrt(272)+rrt(273)-rrt(280)+rrt(281)-rrt(288)+rrt(289)-rrt(296)+rrt(297)+rrt(312)-rrt(313)+rrt(319)-rrt(320)&
              +rrt(326)-rrt(327)-rrt(331)-rrt(332)-rrt(333)-  2.d0 * rrt(334)-rrt(335)-rrt(336)-rrt(337)+rrt(338)+rrt(339)+rrt(340)&
              +  2.d0 * rrt(341)+rrt(342)+rrt(343)+rrt(344)+rrt(348)-rrt(349)+rrt(355)-rrt(356)+rrt(362)-rrt(363)+rrt(375)-rrt(376)&
              +rrt(383)-rrt(384)+rrt(391)-rrt(392)-rrt(399)+rrt(400)-rrt(407)+rrt(408)-rrt(415)+rrt(416)+rrt(422)-rrt(424)+rrt(429)&
-             -rrt(431)+rrt(436)-rrt(438)-rrt(443)+rrt(445)-rrt(450)+rrt(452)-rrt(457)+rrt(459)+rrt(473)-rrt(474)-rrt(508) 
+             -rrt(431)+rrt(436)-rrt(438)-rrt(443)+rrt(445)-rrt(450)+rrt(452)-rrt(457)+rrt(459)+rrt(473)-rrt(474)-rrt(504) 
   ydot(19) = +rrt(031)-rrt(273)+rrt(274)-rrt(281)+rrt(282)-rrt(289)+rrt(290)-rrt(297)+rrt(298)+rrt(313)-rrt(314)+rrt(320)-rrt(321)&
              +rrt(327)-rrt(328)+rrt(334)-rrt(335)-rrt(338)-rrt(339)-rrt(340)-rrt(341)-  2.d0 * rrt(342)-rrt(343)-rrt(344)+rrt(345)&
              +rrt(346)+rrt(347)+rrt(348)+  2.d0 * rrt(349)+rrt(350)+rrt(351)+rrt(356)-rrt(357)+rrt(363)-rrt(364)+rrt(376)-rrt(377)&
              +rrt(384)-rrt(385)+rrt(392)-rrt(393)-rrt(400)+rrt(401)-rrt(408)+rrt(409)-rrt(416)+rrt(417)+rrt(423)-rrt(425)+rrt(430)&
-             -rrt(432)+rrt(437)-rrt(439)-rrt(444)+rrt(446)-rrt(451)+rrt(453)-rrt(458)+rrt(460)+rrt(472)-rrt(473)-rrt(509) 
+             -rrt(432)+rrt(437)-rrt(439)-rrt(444)+rrt(446)-rrt(451)+rrt(453)-rrt(458)+rrt(460)+rrt(472)-rrt(473)-rrt(505) 
   ydot(20) = +rrt(032)-rrt(148)+rrt(157)-rrt(274)+rrt(275)-rrt(282)+rrt(283)-rrt(290)+rrt(291)-rrt(298)+rrt(299)+rrt(314)-rrt(315)&
              +rrt(321)-rrt(322)+rrt(328)-rrt(329)+rrt(335)-rrt(336)+rrt(342)-rrt(343)-rrt(345)-rrt(346)-rrt(347)-rrt(348)-rrt(349)&
              -  2.d0 * rrt(350)-rrt(351)+rrt(352)+rrt(353)+rrt(354)+rrt(355)+rrt(356)+  2.d0 * rrt(357)+rrt(358)+rrt(364)-rrt(365)&
              +rrt(377)-rrt(378)+rrt(385)-rrt(386)+rrt(393)-rrt(394)-rrt(401)+rrt(402)-rrt(409)+rrt(410)-rrt(417)+rrt(418)+rrt(424)&
              -rrt(426)+rrt(431)-rrt(433)+rrt(438)-rrt(440)-rrt(445)+rrt(447)-rrt(452)+rrt(454)-rrt(459)+rrt(461)+rrt(471)-rrt(472)&
-             -rrt(510) 
+             -rrt(506) 
   ydot(21) = +rrt(033)-rrt(149)+rrt(158)-rrt(275)+rrt(276)-rrt(283)+rrt(284)-rrt(291)+rrt(292)-rrt(299)+rrt(300)+rrt(315)-rrt(316)&
              +rrt(322)-rrt(323)+rrt(329)-rrt(330)+rrt(336)-rrt(337)+rrt(343)-rrt(344)+rrt(350)-rrt(351)-rrt(352)-rrt(353)-rrt(354)&
              -rrt(355)-rrt(356)-rrt(357)-  2.d0 * rrt(358)+rrt(359)+rrt(360)+rrt(361)+rrt(362)+rrt(363)+rrt(364)+  2.d0 * rrt(365)&
              +rrt(378)-rrt(379)+rrt(386)-rrt(387)+rrt(394)-rrt(395)-rrt(402)+rrt(403)-rrt(410)+rrt(411)-rrt(418)+rrt(419)+rrt(425)&
-             +rrt(432)+rrt(439)-rrt(446)-rrt(453)-rrt(460)+rrt(470)-rrt(471)-rrt(511) 
+             +rrt(432)+rrt(439)-rrt(446)-rrt(453)-rrt(460)+rrt(470)-rrt(471)-rrt(507) 
   ydot(22) = +rrt(034)-rrt(150)+rrt(159)-rrt(276)-rrt(284)-rrt(292)-rrt(300)+rrt(316)+rrt(323)+rrt(330)+rrt(337)+rrt(344)+rrt(351)&
              +rrt(358)-rrt(359)-rrt(360)-rrt(361)-rrt(362)-rrt(363)-rrt(364)-rrt(365)+rrt(379)+rrt(387)+rrt(395)-rrt(403)-rrt(411)&
-             -rrt(419)+rrt(426)+rrt(433)+rrt(440)-rrt(447)-rrt(454)-rrt(461)-rrt(470)-rrt(512) 
+             -rrt(419)+rrt(426)+rrt(433)+rrt(440)-rrt(447)-rrt(454)-rrt(461)-rrt(470)-rrt(508) 
   ydot(23) = +rrt(041)+rrt(042)+rrt(043)-rrt(127)-rrt(128)-rrt(129)-rrt(130)-rrt(131)-  2.d0 * rrt(132)-  2.d0 * rrt(133)-rrt(134)&
-             -rrt(135)-rrt(136)-rrt(146)-rrt(147)+rrt(161)+rrt(165)-rrt(226)-rrt(463)-rrt(467)-rrt(514) 
+             -rrt(135)-rrt(136)-rrt(146)-rrt(147)+rrt(161)+rrt(165)-rrt(226)-rrt(463)-rrt(467)-rrt(510) 
   ydot(24) = +rrt(038)+rrt(039)+rrt(040)+rrt(068)+rrt(128)+rrt(140)+rrt(148)+rrt(149)+rrt(150)-rrt(154)-rrt(155)-rrt(156)-rrt(157)&
              -rrt(158)-rrt(159)-rrt(160)-rrt(161)-rrt(162)-rrt(163)-rrt(164)+rrt(166)+rrt(167)+rrt(169)+rrt(205)+rrt(206)+rrt(207)&
-             +rrt(208)-rrt(225)+rrt(227)-rrt(464)+rrt(466)+rrt(467)+rrt(469)-rrt(515) 
+             +rrt(208)-rrt(225)+rrt(227)-rrt(464)+rrt(466)+rrt(467)+rrt(469)-rrt(511) 
   ydot(25) = +rrt(035)+rrt(036)+rrt(037)+rrt(067)-rrt(092)-rrt(136)-rrt(137)-rrt(138)-rrt(139)-  2.d0 * rrt(140)-  2.d0 * rrt(141)&
              -rrt(142)-rrt(143)-rrt(144)-rrt(145)-rrt(146)-rrt(147)-rrt(148)-rrt(149)-rrt(150)-  2.d0 * rrt(151)-rrt(152)-rrt(153)&
              +rrt(154)+rrt(156)+rrt(157)+rrt(158)+rrt(159)+rrt(162)-rrt(164)+rrt(167)+rrt(203)+rrt(204)+rrt(210)+rrt(211)-rrt(224)&
-             +rrt(225)-rrt(462)-rrt(466)-rrt(513) 
+             +rrt(225)-rrt(462)-rrt(466)-rrt(509) 
   ydot(26) = +rrt(044)+rrt(045)+rrt(046)+rrt(135)+rrt(141)+rrt(163)+rrt(164)-rrt(165)-rrt(166)-rrt(167)-rrt(168)-rrt(169)-rrt(170)&
-             -rrt(227)-rrt(465)-rrt(469)-rrt(516) 
+             -rrt(227)-rrt(465)-rrt(469)-rrt(512) 
   ydot(27) = +rrt(010)-rrt(235)-rrt(236)-rrt(237)-rrt(238)-rrt(239)-rrt(240)-rrt(241)-rrt(242)-rrt(243)+rrt(244)+rrt(245)-rrt(246)&
              -rrt(247)-rrt(248)-rrt(249)-rrt(250)-rrt(251)-rrt(252)-rrt(253)-rrt(254)-rrt(255)-rrt(256)-rrt(257)-rrt(258)-rrt(259)&
              -rrt(260)-rrt(261)-rrt(262)-rrt(263)-rrt(264)-rrt(265)-rrt(266)-rrt(267)-rrt(268) 
@@ -3558,19 +3574,25 @@ subroutine ZDPlasKin_fex(neq,t,y,ydot)
   ydot(37) = +rrt(055)-rrt(077)-rrt(078)+rrt(088)+rrt(094)+rrt(098)+rrt(105)+rrt(109)+rrt(112)+rrt(114)-rrt(115)-rrt(242) 
   ydot(38) = -rrt(079)-rrt(080)-rrt(081)+rrt(110)+rrt(113)+rrt(115)+rrt(116)-rrt(243) 
   ydot(39) = -rrt(082)+rrt(089)+rrt(093)+rrt(106)+rrt(111)-rrt(116)-rrt(239)-rrt(265)-rrt(266)-rrt(267)-rrt(268) 
-  ydot(40) = +rrt(482)+rrt(483)+rrt(484)-rrt(488)-rrt(490)-rrt(491)-rrt(493)-rrt(500)-  2.d0 * rrt(501)+  2.d0 * rrt(505)&
-             +  2.d0 * rrt(506)+  2.d0 * rrt(507)+  2.d0 * rrt(508)+  2.d0 * rrt(509)+  2.d0 * rrt(510)+  2.d0 * rrt(511)&
-             +  2.d0 * rrt(512)+  2.d0 * rrt(513)+  2.d0 * rrt(514)+  2.d0 * rrt(515)+  2.d0 * rrt(516)+  2.d0 * rrt(517) 
-  ydot(41) = +rrt(485)-rrt(489)-rrt(492)-rrt(496)-rrt(497)-rrt(500)-rrt(502)-rrt(503)-  2.d0 * rrt(504)+  2.d0 * rrt(518)&
-             +  2.d0 * rrt(519)+  2.d0 * rrt(520)+  2.d0 * rrt(521)+  2.d0 * rrt(522) 
-  ydot(42) = +rrt(486)+rrt(489)+rrt(493)-rrt(494)-rrt(498)-rrt(499)+rrt(500)-rrt(502) 
-  ydot(43) = +rrt(487)+rrt(494)-rrt(495)+rrt(496)+rrt(502)-rrt(503) 
+  ydot(40) = +rrt(482)-rrt(483)-rrt(484) 
+  ydot(41) = +rrt(484)-rrt(485)+rrt(489)+rrt(490) 
+  ydot(42) = +rrt(485)-rrt(486)+rrt(491)-rrt(500) 
+  ydot(43) = +rrt(486)-  2.d0 * rrt(487)+rrt(492)-rrt(494)+rrt(496)+rrt(497)-rrt(498)-rrt(499)+  2.d0 * rrt(501)+  2.d0 * rrt(502)&
+             +  2.d0 * rrt(503)+  2.d0 * rrt(504)+  2.d0 * rrt(505)+  2.d0 * rrt(506)+  2.d0 * rrt(507)+  2.d0 * rrt(508)&
+             +  2.d0 * rrt(509)+  2.d0 * rrt(510)+  2.d0 * rrt(511)+  2.d0 * rrt(512)+  2.d0 * rrt(513) 
+  ydot(44) = +rrt(484)+rrt(485)+rrt(486)-  2.d0 * rrt(488)+rrt(489)+rrt(493)-rrt(495)+  2.d0 * rrt(514)+  2.d0 * rrt(515)&
+             +  2.d0 * rrt(516)+  2.d0 * rrt(517)+  2.d0 * rrt(518) 
+  ydot(45) = -rrt(482)+rrt(483)-rrt(484)-rrt(485)-rrt(486)+  2.d0 * rrt(487)+  2.d0 * rrt(488)-  2.d0 * rrt(489)-rrt(490)-rrt(491)&
+             -rrt(492)-rrt(493)+rrt(494)+rrt(495)-rrt(496)-rrt(497)+rrt(498)+rrt(499)+rrt(500)-  2.d0 * rrt(501)-  2.d0 * rrt(502)&
+             -  2.d0 * rrt(503)-  2.d0 * rrt(504)-  2.d0 * rrt(505)-  2.d0 * rrt(506)-  2.d0 * rrt(507)-  2.d0 * rrt(508)&
+             -  2.d0 * rrt(509)-  2.d0 * rrt(510)-  2.d0 * rrt(511)-  2.d0 * rrt(512)-  2.d0 * rrt(513)-  2.d0 * rrt(514)&
+             -  2.d0 * rrt(515)-  2.d0 * rrt(516)-  2.d0 * rrt(517)-  2.d0 * rrt(518) 
   if( ldensity_constant ) where( density_constant(:) ) ydot(1:species_max) = 0.0d0
-  ydot(44) = 0.0d0
+  ydot(46) = 0.0d0
   if( lgas_heating ) then
-    ydot(44) = ( ZDPlasKin_cfg(14)/k_B + ydot(44) ) / ( sum(density(1:species_max)) - density(species_electrons) ) &
+    ydot(46) = ( ZDPlasKin_cfg(14)/k_B + ydot(46) ) / ( sum(density(1:species_max)) - density(species_electrons) ) &
             + eV_to_K * ZDPlasKin_cfg(11) * density(species_electrons)
-    ydot(44) = ydot(44) * ZDPlasKin_cfg(13)
+    ydot(46) = ydot(46) * ZDPlasKin_cfg(13)
   endif
   return
 end subroutine ZDPlasKin_fex
@@ -3585,7 +3607,7 @@ subroutine ZDPlasKin_jex(neq,t,y,ml,mu,pd,nrpd)
   double precision, intent(in)  :: t, y(neq)
   double precision, intent(out) :: pd(nrpd,neq)
   integer                       :: i
-  if( lgas_heating ) ZDPlasKin_cfg(1) = y(44)
+  if( lgas_heating ) ZDPlasKin_cfg(1) = y(46)
   density(:) = y(1:species_max)
   call ZDPlasKin_reac_rates(t)
   pd(02,01) = pd(02,01) + rrt(002) * density(03) 
@@ -6636,156 +6658,245 @@ subroutine ZDPlasKin_jex(neq,t,y,ml,mu,pd,nrpd)
   pd(09,09) = pd(09,09) - rrt(480) 
   pd(05,12) = pd(05,12) + rrt(481) 
   pd(12,12) = pd(12,12) - rrt(481) 
-  pd(02,02) = pd(02,02) - rrt(482) 
-  pd(40,02) = pd(40,02) + rrt(482) 
-  pd(14,14) = pd(14,14) - rrt(483) 
-  pd(40,14) = pd(40,14) + rrt(483) 
-  pd(13,13) = pd(13,13) - rrt(484) 
-  pd(40,13) = pd(40,13) + rrt(484) 
-  pd(04,04) = pd(04,04) - rrt(485) 
-  pd(41,04) = pd(41,04) + rrt(485) 
-  pd(06,06) = pd(06,06) - rrt(486) 
-  pd(42,06) = pd(42,06) + rrt(486) 
-  pd(07,07) = pd(07,07) - rrt(487) 
-  pd(43,07) = pd(43,07) + rrt(487) 
-  pd(02,02) = pd(02,02) - rrt(488) * density(40) 
-  pd(02,40) = pd(02,40) - rrt(488) * density(02) 
-  pd(03,02) = pd(03,02) + rrt(488) * density(40) 
-  pd(03,40) = pd(03,40) + rrt(488) * density(02) 
-  pd(40,02) = pd(40,02) - rrt(488) * density(40) 
-  pd(40,40) = pd(40,40) - rrt(488) * density(02) 
-  pd(02,02) = pd(02,02) - rrt(489) * density(41) 
-  pd(02,41) = pd(02,41) - rrt(489) * density(02) 
-  pd(41,02) = pd(41,02) - rrt(489) * density(41) 
-  pd(41,41) = pd(41,41) - rrt(489) * density(02) 
-  pd(42,02) = pd(42,02) + rrt(489) * density(41) 
-  pd(42,41) = pd(42,41) + rrt(489) * density(02) 
-  pd(03,14) = pd(03,14) + rrt(490) * density(40) 
-  pd(03,40) = pd(03,40) + rrt(490) * density(14) 
-  pd(14,14) = pd(14,14) - rrt(490) * density(40) 
-  pd(14,40) = pd(14,40) - rrt(490) * density(14) 
-  pd(40,14) = pd(40,14) - rrt(490) * density(40) 
-  pd(40,40) = pd(40,40) - rrt(490) * density(14) 
-  pd(03,13) = pd(03,13) + rrt(491) * density(40) 
-  pd(03,40) = pd(03,40) + rrt(491) * density(13) 
-  pd(13,13) = pd(13,13) - rrt(491) * density(40) 
-  pd(13,40) = pd(13,40) - rrt(491) * density(13) 
-  pd(40,13) = pd(40,13) - rrt(491) * density(40) 
-  pd(40,40) = pd(40,40) - rrt(491) * density(13) 
-  pd(04,04) = pd(04,04) - rrt(492) * density(41) 
-  pd(04,41) = pd(04,41) - rrt(492) * density(04) 
-  pd(05,04) = pd(05,04) + rrt(492) * density(41) 
-  pd(05,41) = pd(05,41) + rrt(492) * density(04) 
-  pd(41,04) = pd(41,04) - rrt(492) * density(41) 
-  pd(41,41) = pd(41,41) - rrt(492) * density(04) 
-  pd(04,04) = pd(04,04) - rrt(493) * density(40) 
-  pd(04,40) = pd(04,40) - rrt(493) * density(04) 
-  pd(40,04) = pd(40,04) - rrt(493) * density(40) 
-  pd(40,40) = pd(40,40) - rrt(493) * density(04) 
-  pd(42,04) = pd(42,04) + rrt(493) * density(40) 
-  pd(42,40) = pd(42,40) + rrt(493) * density(04) 
-  pd(04,04) = pd(04,04) - rrt(494) * density(42) 
-  pd(04,42) = pd(04,42) - rrt(494) * density(04) 
-  pd(42,04) = pd(42,04) - rrt(494) * density(42) 
-  pd(42,42) = pd(42,42) - rrt(494) * density(04) 
-  pd(43,04) = pd(43,04) + rrt(494) * density(42) 
-  pd(43,42) = pd(43,42) + rrt(494) * density(04) 
-  pd(04,04) = pd(04,04) - rrt(495) * density(43) 
-  pd(04,43) = pd(04,43) - rrt(495) * density(04) 
-  pd(08,04) = pd(08,04) + rrt(495) * density(43) 
-  pd(08,43) = pd(08,43) + rrt(495) * density(04) 
-  pd(43,04) = pd(43,04) - rrt(495) * density(43) 
-  pd(43,43) = pd(43,43) - rrt(495) * density(04) 
-  pd(06,06) = pd(06,06) - rrt(496) * density(41) 
-  pd(06,41) = pd(06,41) - rrt(496) * density(06) 
-  pd(41,06) = pd(41,06) - rrt(496) * density(41) 
-  pd(41,41) = pd(41,41) - rrt(496) * density(06) 
-  pd(43,06) = pd(43,06) + rrt(496) * density(41) 
-  pd(43,41) = pd(43,41) + rrt(496) * density(06) 
-  pd(07,07) = pd(07,07) - rrt(497) * density(41) 
-  pd(07,41) = pd(07,41) - rrt(497) * density(07) 
-  pd(08,07) = pd(08,07) + rrt(497) * density(41) 
-  pd(08,41) = pd(08,41) + rrt(497) * density(07) 
-  pd(41,07) = pd(41,07) - rrt(497) * density(41) 
-  pd(41,41) = pd(41,41) - rrt(497) * density(07) 
-  pd(05,05) = pd(05,05) - rrt(498) * density(42) 
-  pd(05,42) = pd(05,42) - rrt(498) * density(05) 
-  pd(08,05) = pd(08,05) + rrt(498) * density(42) 
-  pd(08,42) = pd(08,42) + rrt(498) * density(05) 
-  pd(42,05) = pd(42,05) - rrt(498) * density(42) 
-  pd(42,42) = pd(42,42) - rrt(498) * density(05) 
-  pd(08,12) = pd(08,12) + rrt(499) * density(42) 
-  pd(08,42) = pd(08,42) + rrt(499) * density(12) 
-  pd(12,12) = pd(12,12) - rrt(499) * density(42) 
-  pd(12,42) = pd(12,42) - rrt(499) * density(12) 
-  pd(42,12) = pd(42,12) - rrt(499) * density(42) 
-  pd(42,42) = pd(42,42) - rrt(499) * density(12) 
-  pd(40,40) = pd(40,40) - rrt(500) * density(41) 
-  pd(40,41) = pd(40,41) - rrt(500) * density(40) 
-  pd(41,40) = pd(41,40) - rrt(500) * density(41) 
-  pd(41,41) = pd(41,41) - rrt(500) * density(40) 
-  pd(42,40) = pd(42,40) + rrt(500) * density(41) 
-  pd(42,41) = pd(42,41) + rrt(500) * density(40) 
-  pd(03,40) = pd(03,40) + rrt(501) * density(40) * 2.0d0
-  pd(40,40) = pd(40,40) - rrt(501) * density(40) * 4.0d0
-  pd(41,41) = pd(41,41) - rrt(502) * density(42) 
-  pd(41,42) = pd(41,42) - rrt(502) * density(41) 
-  pd(42,41) = pd(42,41) - rrt(502) * density(42) 
-  pd(42,42) = pd(42,42) - rrt(502) * density(41) 
-  pd(43,41) = pd(43,41) + rrt(502) * density(42) 
-  pd(43,42) = pd(43,42) + rrt(502) * density(41) 
-  pd(08,41) = pd(08,41) + rrt(503) * density(43) 
-  pd(08,43) = pd(08,43) + rrt(503) * density(41) 
-  pd(41,41) = pd(41,41) - rrt(503) * density(43) 
-  pd(41,43) = pd(41,43) - rrt(503) * density(41) 
-  pd(43,41) = pd(43,41) - rrt(503) * density(43) 
-  pd(43,43) = pd(43,43) - rrt(503) * density(41) 
-  pd(05,41) = pd(05,41) + rrt(504) * density(41) * 2.0d0
-  pd(41,41) = pd(41,41) - rrt(504) * density(41) * 4.0d0
-  pd(15,15) = pd(15,15) - rrt(505) 
-  pd(40,15) = pd(40,15) + rrt(505) * 2.0d0
-  pd(16,16) = pd(16,16) - rrt(506) 
-  pd(40,16) = pd(40,16) + rrt(506) * 2.0d0
-  pd(17,17) = pd(17,17) - rrt(507) 
-  pd(40,17) = pd(40,17) + rrt(507) * 2.0d0
-  pd(18,18) = pd(18,18) - rrt(508) 
-  pd(40,18) = pd(40,18) + rrt(508) * 2.0d0
-  pd(19,19) = pd(19,19) - rrt(509) 
-  pd(40,19) = pd(40,19) + rrt(509) * 2.0d0
-  pd(20,20) = pd(20,20) - rrt(510) 
-  pd(40,20) = pd(40,20) + rrt(510) * 2.0d0
-  pd(21,21) = pd(21,21) - rrt(511) 
-  pd(40,21) = pd(40,21) + rrt(511) * 2.0d0
-  pd(22,22) = pd(22,22) - rrt(512) 
-  pd(40,22) = pd(40,22) + rrt(512) * 2.0d0
-  pd(25,25) = pd(25,25) - rrt(513) 
-  pd(40,25) = pd(40,25) + rrt(513) * 2.0d0
-  pd(23,23) = pd(23,23) - rrt(514) 
-  pd(40,23) = pd(40,23) + rrt(514) * 2.0d0
-  pd(24,24) = pd(24,24) - rrt(515) 
-  pd(40,24) = pd(40,24) + rrt(515) * 2.0d0
-  pd(26,26) = pd(26,26) - rrt(516) 
-  pd(40,26) = pd(40,26) + rrt(516) * 2.0d0
-  pd(03,03) = pd(03,03) - rrt(517) 
-  pd(40,03) = pd(40,03) + rrt(517) * 2.0d0
-  pd(09,09) = pd(09,09) - rrt(518) 
-  pd(41,09) = pd(41,09) + rrt(518) * 2.0d0
-  pd(10,10) = pd(10,10) - rrt(519) 
-  pd(41,10) = pd(41,10) + rrt(519) * 2.0d0
-  pd(11,11) = pd(11,11) - rrt(520) 
-  pd(41,11) = pd(41,11) + rrt(520) * 2.0d0
-  pd(12,12) = pd(12,12) - rrt(521) 
-  pd(41,12) = pd(41,12) + rrt(521) * 2.0d0
-  pd(05,05) = pd(05,05) - rrt(522) 
-  pd(41,05) = pd(41,05) + rrt(522) * 2.0d0
+  pd(08,08) = pd(08,08) - rrt(482) * density(45) 
+  pd(08,45) = pd(08,45) - rrt(482) * density(08) 
+  pd(40,08) = pd(40,08) + rrt(482) * density(45) 
+  pd(40,45) = pd(40,45) + rrt(482) * density(08) 
+  pd(45,08) = pd(45,08) - rrt(482) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(482) * density(08) 
+  pd(08,40) = pd(08,40) + rrt(483) 
+  pd(40,40) = pd(40,40) - rrt(483) 
+  pd(45,40) = pd(45,40) + rrt(483) 
+  pd(40,40) = pd(40,40) - rrt(484) * density(45) 
+  pd(40,45) = pd(40,45) - rrt(484) * density(40) 
+  pd(41,40) = pd(41,40) + rrt(484) * density(45) 
+  pd(41,45) = pd(41,45) + rrt(484) * density(40) 
+  pd(44,40) = pd(44,40) + rrt(484) * density(45) 
+  pd(44,45) = pd(44,45) + rrt(484) * density(40) 
+  pd(45,40) = pd(45,40) - rrt(484) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(484) * density(40) 
+  pd(41,41) = pd(41,41) - rrt(485) * density(45) 
+  pd(41,45) = pd(41,45) - rrt(485) * density(41) 
+  pd(42,41) = pd(42,41) + rrt(485) * density(45) 
+  pd(42,45) = pd(42,45) + rrt(485) * density(41) 
+  pd(44,41) = pd(44,41) + rrt(485) * density(45) 
+  pd(44,45) = pd(44,45) + rrt(485) * density(41) 
+  pd(45,41) = pd(45,41) - rrt(485) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(485) * density(41) 
+  pd(42,42) = pd(42,42) - rrt(486) * density(45) 
+  pd(42,45) = pd(42,45) - rrt(486) * density(42) 
+  pd(43,42) = pd(43,42) + rrt(486) * density(45) 
+  pd(43,45) = pd(43,45) + rrt(486) * density(42) 
+  pd(44,42) = pd(44,42) + rrt(486) * density(45) 
+  pd(44,45) = pd(44,45) + rrt(486) * density(42) 
+  pd(45,42) = pd(45,42) - rrt(486) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(486) * density(42) 
+  pd(03,43) = pd(03,43) + rrt(487) * density(43) * 2.0d0
+  pd(43,43) = pd(43,43) - rrt(487) * density(43) * 4.0d0
+  pd(45,43) = pd(45,43) + rrt(487) * density(43) * 4.0d0
+  pd(05,44) = pd(05,44) + rrt(488) * density(44) * 2.0d0
+  pd(44,44) = pd(44,44) - rrt(488) * density(44) * 4.0d0
+  pd(45,44) = pd(45,44) + rrt(488) * density(44) * 4.0d0
+  pd(08,08) = pd(08,08) - rrt(489) * density(45)**2 
+  pd(08,45) = pd(08,45) - rrt(489) * density(08) * density(45) * 2.0d0
+  pd(41,08) = pd(41,08) + rrt(489) * density(45)**2 
+  pd(41,45) = pd(41,45) + rrt(489) * density(08) * density(45) * 2.0d0
+  pd(44,08) = pd(44,08) + rrt(489) * density(45)**2 
+  pd(44,45) = pd(44,45) + rrt(489) * density(08) * density(45) * 2.0d0
+  pd(45,08) = pd(45,08) - rrt(489) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(489) * density(08) * density(45) * 4.0d0
+  pd(07,07) = pd(07,07) - rrt(490) * density(45) 
+  pd(07,45) = pd(07,45) - rrt(490) * density(07) 
+  pd(41,07) = pd(41,07) + rrt(490) * density(45) 
+  pd(41,45) = pd(41,45) + rrt(490) * density(07) 
+  pd(45,07) = pd(45,07) - rrt(490) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(490) * density(07) 
+  pd(06,06) = pd(06,06) - rrt(491) * density(45) 
+  pd(06,45) = pd(06,45) - rrt(491) * density(06) 
+  pd(42,06) = pd(42,06) + rrt(491) * density(45) 
+  pd(42,45) = pd(42,45) + rrt(491) * density(06) 
+  pd(45,06) = pd(45,06) - rrt(491) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(491) * density(06) 
+  pd(02,02) = pd(02,02) - rrt(492) * density(45) 
+  pd(02,45) = pd(02,45) - rrt(492) * density(02) 
+  pd(43,02) = pd(43,02) + rrt(492) * density(45) 
+  pd(43,45) = pd(43,45) + rrt(492) * density(02) 
+  pd(45,02) = pd(45,02) - rrt(492) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(492) * density(02) 
+  pd(04,04) = pd(04,04) - rrt(493) * density(45) 
+  pd(04,45) = pd(04,45) - rrt(493) * density(04) 
+  pd(44,04) = pd(44,04) + rrt(493) * density(45) 
+  pd(44,45) = pd(44,45) + rrt(493) * density(04) 
+  pd(45,04) = pd(45,04) - rrt(493) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(493) * density(04) 
+  pd(02,02) = pd(02,02) - rrt(494) * density(43) 
+  pd(02,43) = pd(02,43) - rrt(494) * density(02) 
+  pd(03,02) = pd(03,02) + rrt(494) * density(43) 
+  pd(03,43) = pd(03,43) + rrt(494) * density(02) 
+  pd(43,02) = pd(43,02) - rrt(494) * density(43) 
+  pd(43,43) = pd(43,43) - rrt(494) * density(02) 
+  pd(45,02) = pd(45,02) + rrt(494) * density(43) 
+  pd(45,43) = pd(45,43) + rrt(494) * density(02) 
+  pd(04,04) = pd(04,04) - rrt(495) * density(44) 
+  pd(04,44) = pd(04,44) - rrt(495) * density(04) 
+  pd(05,04) = pd(05,04) + rrt(495) * density(44) 
+  pd(05,44) = pd(05,44) + rrt(495) * density(04) 
+  pd(44,04) = pd(44,04) - rrt(495) * density(44) 
+  pd(44,44) = pd(44,44) - rrt(495) * density(04) 
+  pd(45,04) = pd(45,04) + rrt(495) * density(44) 
+  pd(45,44) = pd(45,44) + rrt(495) * density(04) 
+  pd(14,14) = pd(14,14) - rrt(496) * density(45) 
+  pd(14,45) = pd(14,45) - rrt(496) * density(14) 
+  pd(43,14) = pd(43,14) + rrt(496) * density(45) 
+  pd(43,45) = pd(43,45) + rrt(496) * density(14) 
+  pd(45,14) = pd(45,14) - rrt(496) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(496) * density(14) 
+  pd(13,13) = pd(13,13) - rrt(497) * density(45) 
+  pd(13,45) = pd(13,45) - rrt(497) * density(13) 
+  pd(43,13) = pd(43,13) + rrt(497) * density(45) 
+  pd(43,45) = pd(43,45) + rrt(497) * density(13) 
+  pd(45,13) = pd(45,13) - rrt(497) * density(45) 
+  pd(45,45) = pd(45,45) - rrt(497) * density(13) 
+  pd(03,14) = pd(03,14) + rrt(498) * density(43) 
+  pd(03,43) = pd(03,43) + rrt(498) * density(14) 
+  pd(14,14) = pd(14,14) - rrt(498) * density(43) 
+  pd(14,43) = pd(14,43) - rrt(498) * density(14) 
+  pd(43,14) = pd(43,14) - rrt(498) * density(43) 
+  pd(43,43) = pd(43,43) - rrt(498) * density(14) 
+  pd(45,14) = pd(45,14) + rrt(498) * density(43) 
+  pd(45,43) = pd(45,43) + rrt(498) * density(14) 
+  pd(03,13) = pd(03,13) + rrt(499) * density(43) 
+  pd(03,43) = pd(03,43) + rrt(499) * density(13) 
+  pd(13,13) = pd(13,13) - rrt(499) * density(43) 
+  pd(13,43) = pd(13,43) - rrt(499) * density(13) 
+  pd(43,13) = pd(43,13) - rrt(499) * density(43) 
+  pd(43,43) = pd(43,43) - rrt(499) * density(13) 
+  pd(45,13) = pd(45,13) + rrt(499) * density(43) 
+  pd(45,43) = pd(45,43) + rrt(499) * density(13) 
+  pd(08,12) = pd(08,12) + rrt(500) * density(42) 
+  pd(08,42) = pd(08,42) + rrt(500) * density(12) 
+  pd(12,12) = pd(12,12) - rrt(500) * density(42) 
+  pd(12,42) = pd(12,42) - rrt(500) * density(12) 
+  pd(42,12) = pd(42,12) - rrt(500) * density(42) 
+  pd(42,42) = pd(42,42) - rrt(500) * density(12) 
+  pd(45,12) = pd(45,12) + rrt(500) * density(42) 
+  pd(45,42) = pd(45,42) + rrt(500) * density(12) 
+  pd(15,15) = pd(15,15) - rrt(501) * density(45)**2 
+  pd(15,45) = pd(15,45) - rrt(501) * density(15) * density(45) * 2.0d0
+  pd(43,15) = pd(43,15) + rrt(501) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(501) * density(15) * density(45) * 4.0d0
+  pd(45,15) = pd(45,15) - rrt(501) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(501) * density(15) * density(45) * 4.0d0
+  pd(16,16) = pd(16,16) - rrt(502) * density(45)**2 
+  pd(16,45) = pd(16,45) - rrt(502) * density(16) * density(45) * 2.0d0
+  pd(43,16) = pd(43,16) + rrt(502) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(502) * density(16) * density(45) * 4.0d0
+  pd(45,16) = pd(45,16) - rrt(502) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(502) * density(16) * density(45) * 4.0d0
+  pd(17,17) = pd(17,17) - rrt(503) * density(45)**2 
+  pd(17,45) = pd(17,45) - rrt(503) * density(17) * density(45) * 2.0d0
+  pd(43,17) = pd(43,17) + rrt(503) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(503) * density(17) * density(45) * 4.0d0
+  pd(45,17) = pd(45,17) - rrt(503) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(503) * density(17) * density(45) * 4.0d0
+  pd(18,18) = pd(18,18) - rrt(504) * density(45)**2 
+  pd(18,45) = pd(18,45) - rrt(504) * density(18) * density(45) * 2.0d0
+  pd(43,18) = pd(43,18) + rrt(504) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(504) * density(18) * density(45) * 4.0d0
+  pd(45,18) = pd(45,18) - rrt(504) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(504) * density(18) * density(45) * 4.0d0
+  pd(19,19) = pd(19,19) - rrt(505) * density(45)**2 
+  pd(19,45) = pd(19,45) - rrt(505) * density(19) * density(45) * 2.0d0
+  pd(43,19) = pd(43,19) + rrt(505) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(505) * density(19) * density(45) * 4.0d0
+  pd(45,19) = pd(45,19) - rrt(505) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(505) * density(19) * density(45) * 4.0d0
+  pd(20,20) = pd(20,20) - rrt(506) * density(45)**2 
+  pd(20,45) = pd(20,45) - rrt(506) * density(20) * density(45) * 2.0d0
+  pd(43,20) = pd(43,20) + rrt(506) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(506) * density(20) * density(45) * 4.0d0
+  pd(45,20) = pd(45,20) - rrt(506) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(506) * density(20) * density(45) * 4.0d0
+  pd(21,21) = pd(21,21) - rrt(507) * density(45)**2 
+  pd(21,45) = pd(21,45) - rrt(507) * density(21) * density(45) * 2.0d0
+  pd(43,21) = pd(43,21) + rrt(507) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(507) * density(21) * density(45) * 4.0d0
+  pd(45,21) = pd(45,21) - rrt(507) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(507) * density(21) * density(45) * 4.0d0
+  pd(22,22) = pd(22,22) - rrt(508) * density(45)**2 
+  pd(22,45) = pd(22,45) - rrt(508) * density(22) * density(45) * 2.0d0
+  pd(43,22) = pd(43,22) + rrt(508) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(508) * density(22) * density(45) * 4.0d0
+  pd(45,22) = pd(45,22) - rrt(508) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(508) * density(22) * density(45) * 4.0d0
+  pd(25,25) = pd(25,25) - rrt(509) * density(45)**2 
+  pd(25,45) = pd(25,45) - rrt(509) * density(25) * density(45) * 2.0d0
+  pd(43,25) = pd(43,25) + rrt(509) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(509) * density(25) * density(45) * 4.0d0
+  pd(45,25) = pd(45,25) - rrt(509) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(509) * density(25) * density(45) * 4.0d0
+  pd(23,23) = pd(23,23) - rrt(510) * density(45)**2 
+  pd(23,45) = pd(23,45) - rrt(510) * density(23) * density(45) * 2.0d0
+  pd(43,23) = pd(43,23) + rrt(510) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(510) * density(23) * density(45) * 4.0d0
+  pd(45,23) = pd(45,23) - rrt(510) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(510) * density(23) * density(45) * 4.0d0
+  pd(24,24) = pd(24,24) - rrt(511) * density(45)**2 
+  pd(24,45) = pd(24,45) - rrt(511) * density(24) * density(45) * 2.0d0
+  pd(43,24) = pd(43,24) + rrt(511) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(511) * density(24) * density(45) * 4.0d0
+  pd(45,24) = pd(45,24) - rrt(511) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(511) * density(24) * density(45) * 4.0d0
+  pd(26,26) = pd(26,26) - rrt(512) * density(45)**2 
+  pd(26,45) = pd(26,45) - rrt(512) * density(26) * density(45) * 2.0d0
+  pd(43,26) = pd(43,26) + rrt(512) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(512) * density(26) * density(45) * 4.0d0
+  pd(45,26) = pd(45,26) - rrt(512) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(512) * density(26) * density(45) * 4.0d0
+  pd(03,03) = pd(03,03) - rrt(513) * density(45)**2 
+  pd(03,45) = pd(03,45) - rrt(513) * density(03) * density(45) * 2.0d0
+  pd(43,03) = pd(43,03) + rrt(513) * density(45)**2 * 2.0d0
+  pd(43,45) = pd(43,45) + rrt(513) * density(03) * density(45) * 4.0d0
+  pd(45,03) = pd(45,03) - rrt(513) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(513) * density(03) * density(45) * 4.0d0
+  pd(09,09) = pd(09,09) - rrt(514) * density(45)**2 
+  pd(09,45) = pd(09,45) - rrt(514) * density(09) * density(45) * 2.0d0
+  pd(44,09) = pd(44,09) + rrt(514) * density(45)**2 * 2.0d0
+  pd(44,45) = pd(44,45) + rrt(514) * density(09) * density(45) * 4.0d0
+  pd(45,09) = pd(45,09) - rrt(514) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(514) * density(09) * density(45) * 4.0d0
+  pd(10,10) = pd(10,10) - rrt(515) * density(45)**2 
+  pd(10,45) = pd(10,45) - rrt(515) * density(10) * density(45) * 2.0d0
+  pd(44,10) = pd(44,10) + rrt(515) * density(45)**2 * 2.0d0
+  pd(44,45) = pd(44,45) + rrt(515) * density(10) * density(45) * 4.0d0
+  pd(45,10) = pd(45,10) - rrt(515) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(515) * density(10) * density(45) * 4.0d0
+  pd(11,11) = pd(11,11) - rrt(516) * density(45)**2 
+  pd(11,45) = pd(11,45) - rrt(516) * density(11) * density(45) * 2.0d0
+  pd(44,11) = pd(44,11) + rrt(516) * density(45)**2 * 2.0d0
+  pd(44,45) = pd(44,45) + rrt(516) * density(11) * density(45) * 4.0d0
+  pd(45,11) = pd(45,11) - rrt(516) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(516) * density(11) * density(45) * 4.0d0
+  pd(12,12) = pd(12,12) - rrt(517) * density(45)**2 
+  pd(12,45) = pd(12,45) - rrt(517) * density(12) * density(45) * 2.0d0
+  pd(44,12) = pd(44,12) + rrt(517) * density(45)**2 * 2.0d0
+  pd(44,45) = pd(44,45) + rrt(517) * density(12) * density(45) * 4.0d0
+  pd(45,12) = pd(45,12) - rrt(517) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(517) * density(12) * density(45) * 4.0d0
+  pd(05,05) = pd(05,05) - rrt(518) * density(45)**2 
+  pd(05,45) = pd(05,45) - rrt(518) * density(05) * density(45) * 2.0d0
+  pd(44,05) = pd(44,05) + rrt(518) * density(45)**2 * 2.0d0
+  pd(44,45) = pd(44,45) + rrt(518) * density(05) * density(45) * 4.0d0
+  pd(45,05) = pd(45,05) - rrt(518) * density(45)**2 * 2.0d0
+  pd(45,45) = pd(45,45) - rrt(518) * density(05) * density(45) * 4.0d0
   if( ldensity_constant ) then
     do i = 1, species_max
       if( density_constant(i) ) pd(i,:) = 0.0d0
     enddo
   endif
   if( lgas_heating ) then
-    pd(44,1) = eV_to_K * ZDPlasKin_cfg(11)
-    pd(44,:) = pd(44,:) * ZDPlasKin_cfg(13)
+    pd(46,1) = eV_to_K * ZDPlasKin_cfg(11)
+    pd(46,:) = pd(46,:) * ZDPlasKin_cfg(13)
   endif
   return
 end subroutine ZDPlasKin_jex
@@ -6807,6 +6918,8 @@ subroutine ZDPlasKin_reac_rates(Time)
   DOUBLE PRECISION :: TEE
   DOUBLE PRECISION CAT_SWITCH
   COMMON /CAT_SWITCH_BLK/ CAT_SWITCH
+  DOUBLE PRECISION PLASMA_SURFACE_SWITCH
+  COMMON /PLASMA_SURFACE_SWITCH_BLK/ PLASMA_SURFACE_SWITCH
   DOUBLE PRECISION :: DTION, TIONN, TIONN2, TIONN3, TIONN4, TEFFN, TEFFN2, TEFFN3, TEFFN4 ! K
   DOUBLE PRECISION :: QVIBN2 , QVIBH2 !K
   DOUBLE PRECISION , PARAMETER :: ENERGY_VIBN2=0.29D0*11605.0D0, ENERGY_VIBH2=0.516D0*11605.0D0 !K
@@ -7321,47 +7434,43 @@ subroutine ZDPlasKin_reac_rates(Time)
   rrt(479) = 6.33D0
   rrt(480) = 6.33D0
   rrt(481) = 27.8
-  rrt(482) = 2.73D-12*CAT_SWITCH
-  rrt(483) = rrt(482)
-  rrt(484) = rrt(482)
-  rrt(485) = 1.14D-11*CAT_SWITCH
-  rrt(486) = 5.16D-12*CAT_SWITCH
-  rrt(487) = 4.69D-12*CAT_SWITCH
-  rrt(488) = 1.38D-13*CAT_SWITCH
-  rrt(489) = 2.23D-13*CAT_SWITCH
-  rrt(490) = rrt(488)
-  rrt(491) = 1.44D-14*CAT_SWITCH
-  rrt(492) = 1.34D-13*CAT_SWITCH
-  rrt(493) = 6.83D-13*CAT_SWITCH
-  rrt(494) = rrt(493)
-  rrt(495) = 7.16D-14*CAT_SWITCH
-  rrt(496) = 2.12D-13*CAT_SWITCH
-  rrt(497) = 2.11D-13*CAT_SWITCH
-  rrt(498) = 5.04D-14*CAT_SWITCH
-  rrt(499) = rrt(498)
-  rrt(500) = 2.5D12*CAT_SWITCH
-  rrt(501) = 1.0D21*EXP(-225804/(8.31446*TGAS))*CAT_SWITCH
-  rrt(502) = rrt(500)
-  rrt(503) = rrt(500)
-  rrt(504) = 1.0D21*EXP(-108732/(8.31446*TGAS))*CAT_SWITCH
-  rrt(505) = 8.31D-35*CAT_SWITCH
-  rrt(506) = 7.76D-33*CAT_SWITCH
-  rrt(507) = 4.83D-32*CAT_SWITCH
-  rrt(508) = rrt(507)
-  rrt(509) = rrt(507)
-  rrt(510) = rrt(506)
-  rrt(511) = rrt(506)
-  rrt(512) = 8.26D-34*CAT_SWITCH
-  rrt(513) = rrt(507)
-  rrt(514) = rrt(507)
-  rrt(515) = rrt(507)
-  rrt(516) = rrt(507)
-  rrt(517) = 7.73D-33*CAT_SWITCH
-  rrt(518) = rrt(505)
-  rrt(519) = rrt(506)
-  rrt(520) = rrt(507)
-  rrt(521) = rrt(507)
-  rrt(522) = 3.08D-33*CAT_SWITCH
+  rrt(482) = 2.972365D-17*CAT_SWITCH
+  rrt(483) = 5.791000D11*(TGAS/300.D0)**(-0.161D0)*EXP(-7820.786D0/TGAS)*CAT_SWITCH
+  rrt(484) = 2.955760D-04*(TGAS/300.D0)**(0.161D0)*EXP(-11017.841D0/TGAS)*CAT_SWITCH
+  rrt(485) = 8.853994D-05*(TGAS/300.D0)**(0.161D0)*EXP(-13221.389D0/TGAS)*CAT_SWITCH
+  rrt(486) = 1.025715D-04*(TGAS/300.D0)**(0.161D0)*EXP(-9047.736D0/TGAS)*CAT_SWITCH
+  rrt(487) = 3.600049D-08*(TGAS/300.D0)**(-0.126D0)*EXP(-15077.014D0/TGAS)*CAT_SWITCH
+  rrt(488) = 9.390348D-04*(TGAS/300.D0)**(-0.117D0)*EXP(-12757.469D0/TGAS)*CAT_SWITCH
+  rrt(489) = 4.935728D-41*EXP(-11597.697D0/TGAS)*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(490) = rrt(482)
+  rrt(491) = rrt(482)
+  rrt(492) = rrt(482)
+  rrt(493) = 1.328431D-16*CAT_SWITCH
+  rrt(494) = 2.739889D-15*CAT_SWITCH
+  rrt(495) = 2.557230D-15*CAT_SWITCH
+  rrt(496) = 8.9876D-30*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(497) = rrt(496)
+  rrt(498) = 1.38D-13*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(499) = 1.44D-14*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(500) = 5.04D-14*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(501) = 9.0066D-70*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(502) = 8.4105D-68*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(503) = 5.2349D-67*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(504) = rrt(503)
+  rrt(505) = rrt(503)
+  rrt(506) = rrt(502)
+  rrt(507) = rrt(502)
+  rrt(508) = 8.9524D-69*CAT_SWITCH*PLASMA_SURFACE_SWITCH
+  rrt(509) = rrt(503)
+  rrt(510) = rrt(503)
+  rrt(511) = rrt(503)
+  rrt(512) = rrt(503)
+  rrt(513) = 8.3780D-68*CAT_SWITCH
+  rrt(514) = rrt(501)
+  rrt(515) = rrt(502)
+  rrt(516) = rrt(503)
+  rrt(517) = rrt(503)
+  rrt(518) = 3.3382D-68*CAT_SWITCH
   rrt(:) = rrt(:) * reaction_scale(:)
   where( lreaction_block(:) ) rrt(:) = 0.0d0
   return

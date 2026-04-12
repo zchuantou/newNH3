@@ -1,5 +1,5 @@
 ELEMENTS
-e N H 
+e N H Fe
 END
 
 
@@ -12,14 +12,13 @@ NH NH2 NH3
 H2(v1)  H2(v2)  H2(v3) H2(A)   
 N(2D) N(2P) 
 N2(v1)  N2(v2)  N2(v3) N2(V4)  N2(v5)  N2(v6) N2(v7)  N2(v8) 
-N2(a'1)  N2(B3)  N2(A3)  N2(C3) 
+N2(a'1)  N2(B3)  N2(A3)  N2(C3)  
 
 H^-  H^+  H2^+  H3^+ 
 N^+  N2^+  N3^+  N4^+  
 NH^+  NH2^+ NH3^+ NH4^+ N2H^+ 
 
-N(S)  H(S)  
-NH(S)  NH2(S)  
+NH3Fe NH2Fe NHFe NFe HFe Fe 
 
 END
 
@@ -38,6 +37,12 @@ $Tee=Te/11605.0d0
 
 $ double precision cat_switch
 $ common /cat_switch_blk/ cat_switch
+$ double precision plasma_surface_switch
+$ common /plasma_surface_switch_blk/ plasma_surface_switch
+# 这两个 COMMON 名字必须和 test_2reac.F90 完全一致：
+# cat_switch            = Fe 表面反应总开关
+# plasma_surface_switch = 只对 plasma-assisted Fe 表面反应生效
+# 不要只改这里或只改主程序一边；改名后必须同步两边并重新预处理/编译。
 $ double precision ::  dTion, TionN, TionN2, TionN3, TionN4, TeffN, TeffN2, TeffN3, TeffN4 ! K
 $ dTion  = 2.0d0 / ( 3.0d0 * 1.3807d-16 ) * 1.6605d-24 * ( 1.0d-17 * EN )**2
 $ TionN  = Tgas + dTion * 14.0d0 * 8.0d19**2
@@ -127,7 +132,7 @@ e+ NH => 2e + N^+ + H                  ! BOLSIG  NH -> N^+
 e + NH2 => 2e + NH2^+                 ! BOLSIG  NH2  ->  NH2^+
 e + NH2 => 2e + H + NH^+            ! BOLSIG  NH2 -> NH^+   
 e + NH2 => e + N + H2                    ! 5.0d-8*Tee**0.5*exp(-7.6/Tee)
- e + NH2 => e + NH + H                   ! 5.0d-8*Tee**0.5*exp(-7.6/Tee)
+e + NH2 => e + NH + H                   ! 5.0d-8*Tee**0.5*exp(-7.6/Tee)
 
 #NH3
 e + NH3 =>e + NH3                          ! BOLSIG  NH3  ->  NH3
@@ -730,59 +735,60 @@ H2(A) => H2                          !27.8
 
 
 # surface reaction
-# Direct surface adsorption of N, H and NHx
-N  => N(S)                               !2.73d-12*cat_switch
-N(2P)   => N(S)                       !2.73d-12*cat_switch
-N(2D)   => N(S)                       !2.73d-12*cat_switch
-H  => H(S)                               !1.14d-11*cat_switch
-NH  => NH(S)                         !5.16d-12*cat_switch
-NH2  => NH2(S)                     !4.69d-12*cat_switch
+# 模式对应关系：
+# - 纯放电：cat_switch = 0, plasma_surface_switch = 0，所有 Fe 表面反应关闭
+# - 放电催化：cat_switch = 1, plasma_surface_switch = 1，热催化 + plasma-assisted 表面反应全开
+# - 纯热催化：cat_switch = 1, plasma_surface_switch = 0，只保留热催化/直接吸附，不走 plasma-assisted 表面通道
+# ---- thermal catalytic backbone / directly converted from CHEMKIN ----
+NH3 + Fe => NH3Fe    ! 2.972365d-17*cat_switch
+NH3Fe => NH3 + Fe    ! 5.791000d11*(Tgas/300.d0)**(-0.161d0)*exp(-7820.786d0/Tgas)*cat_switch
+NH3Fe + Fe => NH2Fe + HFe    ! 2.955760d-04*(Tgas/300.d0)**(0.161d0)*exp(-11017.841d0/Tgas)*cat_switch
+NH2Fe + Fe => NHFe + HFe    ! 8.853994d-05*(Tgas/300.d0)**(0.161d0)*exp(-13221.389d0/Tgas)*cat_switch
+NHFe + Fe => NFe + HFe    ! 1.025715d-04*(Tgas/300.d0)**(0.161d0)*exp(-9047.736d0/Tgas)*cat_switch
+NFe + NFe => N2 + Fe + Fe    ! 3.600049d-08*(Tgas/300.d0)**(-0.126d0)*exp(-15077.014d0/Tgas)*cat_switch
+HFe + HFe => H2 + Fe + Fe    ! 9.390348d-04*(Tgas/300.d0)**(-0.117d0)*exp(-12757.469d0/Tgas)*cat_switch
 
-#E-R
-N + N(S) => N2                           !1.38d-13*cat_switch
-N + H(S) => NH(S)                      !2.23d-13*cat_switch
-N(2P) + N(S)   => N2                   !1.38d-13*cat_switch
-N(2D) + N(S)  => N2                   !1.44d-14*cat_switch
+# ---- plasma-assisted NH3 dissociation / directly converted from CHEMKIN ----
+NH3 + Fe + Fe => NH2Fe + HFe    ! 4.935728d-41*exp(-11597.697d0/Tgas)*cat_switch*plasma_surface_switch
 
-H + H(S) => H2                           !1.34d-13*cat_switch
-H + N(S) => NH(S)                      !6.83d-13*cat_switch
-H + NH(S) => NH2(S)                 !6.83d-13*cat_switch
-H + NH2(S) => NH3                    !7.16d-14*cat_switch
+# ---- direct adsorption of radicals / directly converted from CHEMKIN ----
+NH2 + Fe => NH2Fe    ! 2.972365d-17*cat_switch
+NH + Fe => NHFe    ! 2.972365d-17*cat_switch
+N + Fe => NFe    ! 2.972365d-17*cat_switch
+H + Fe => HFe    ! 1.328431d-16*cat_switch
+N + NFe => N2 + Fe    ! 2.739889d-15*cat_switch
+H + HFe => H2 + Fe    ! 2.557230d-15*cat_switch
 
-NH+ H(S) => NH2(S)                     !2.12d-13*cat_switch
-NH2 + H(S) => NH3                      !2.11d-13*cat_switch
+# Direct adsorption of N, H and NHx
+N(2P) + Fe => NFe    ! 8.9876d-30*cat_switch*plasma_surface_switch
+N(2D) + Fe => NFe    ! 8.9876d-30*cat_switch*plasma_surface_switch
+N(2P) + NFe => N2 + Fe    ! 1.38d-13*cat_switch*plasma_surface_switch
+N(2D) + NFe => N2 + Fe    ! 1.44d-14*cat_switch*plasma_surface_switch
+H2(A) + NHFe => NH3 + Fe    ! 5.04d-14*cat_switch*plasma_surface_switch
 
-H2 + NH(S) => NH3                      !5.04d-14*cat_switch
-H2(A) + NH(S) => NH3                    !5.04d-14*cat_switch
+# Dissociative adsorption of molecules
+N2(V1) + Fe + Fe => NFe + NFe    ! 9.0066d-70*cat_switch*plasma_surface_switch
+N2(V2) + Fe + Fe => NFe + NFe    ! 8.4105d-68*cat_switch*plasma_surface_switch
+N2(V3) + Fe + Fe => NFe + NFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
+N2(V4) + Fe + Fe => NFe + NFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
+N2(V5) + Fe + Fe => NFe + NFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
+N2(V6) + Fe + Fe => NFe + NFe    ! 8.4105d-68*cat_switch*plasma_surface_switch
+N2(V7) + Fe + Fe => NFe + NFe    ! 8.4105d-68*cat_switch*plasma_surface_switch
+N2(V8) + Fe + Fe => NFe + NFe    ! 8.9524d-69*cat_switch*plasma_surface_switch
 
-#L-H
-N(S)+ H(S) => NH(S)                    !2.5d12*cat_switch
-N(S)+ N(S) => N2                        !1.0d21*exp(-225804/(8.31446*Tgas))*cat_switch
-NH(S)+ H(S) => NH2(S)                !2.5d12*cat_switch
-NH2(S)+ H(S) => NH3                  !2.5d12*cat_switch
-H(S)+ H(S) => H2                        !1.0d21*exp(-108732/(8.31446*Tgas))*cat_switch
+N2(A3) + Fe + Fe => NFe + NFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
+N2(a'1) + Fe + Fe => NFe + NFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
+N2(B3) + Fe + Fe => NFe + NFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
+N2(C3) + Fe + Fe => NFe + NFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
 
-#Dissociative adsorption of molecules
-N2(V1) => 2N(S)                !8.31d-35*cat_switch
-N2(V2) => 2N(S)                !7.76d-33*cat_switch
-N2(V3) => 2N(S)                !4.83d-32*cat_switch
-N2(V4) => 2N(S)                !4.83d-32*cat_switch
-N2(V5) => 2N(S)                !4.83d-32*cat_switch
-N2(V6) => 2N(S)                !7.76d-33*cat_switch
-N2(V7) => 2N(S)                !7.76d-33*cat_switch
-N2(V8) => 2N(S)                !8.26d-34*cat_switch
+N2 + Fe + Fe => NFe + NFe    ! 8.3780d-68*cat_switch
 
-@M => 2N(S)                    !4.83d-32*cat_switch
-@M=N2(A3)   N2(a'1)   N2(B3)    N2(C3)
+# H2
+H2(V1) + Fe + Fe => HFe + HFe    ! 9.0066d-70*cat_switch*plasma_surface_switch
+H2(V2) + Fe + Fe => HFe + HFe    ! 8.4105d-68*cat_switch*plasma_surface_switch
+H2(V3) + Fe + Fe => HFe + HFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
 
-N2=> 2N(S)                       !7.73d-33*cat_switch
+H2(A) + Fe + Fe => HFe + HFe    ! 5.2349d-67*cat_switch*plasma_surface_switch
 
-#H2
-H2(V1) => 2H(S)                !8.31d-35*cat_switch
-H2(V2) => 2H(S)                !7.76d-33*cat_switch
-H2(V3) => 2H(S)                !4.83d-32*cat_switch
-
-H2(A) => 2H(S)                    !4.83d-32*cat_switch
-
-H2=> 2H(S)                       !3.08d-33*cat_switch
+H2 + Fe + Fe => HFe + HFe    ! 3.3382d-68*cat_switch
 end
